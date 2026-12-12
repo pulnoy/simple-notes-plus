@@ -1,28 +1,27 @@
 package dev.dettmer.simplenotes.ui.main.components
 
 import android.view.MotionEvent
-
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DragIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.layout.LayoutCoordinates
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.boundsInRoot
-import androidx.compose.ui.layout.positionInRoot
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.ExperimentalComposeUiApi
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.RequestDisallowInterceptTouchEvent
 import androidx.compose.ui.input.pointer.pointerInteropFilter
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -30,12 +29,11 @@ import androidx.compose.ui.unit.dp
 import dev.dettmer.simplenotes.R
 import dev.dettmer.simplenotes.models.Folder
 import dev.dettmer.simplenotes.models.childrenOf
-
+import kotlin.math.abs
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlin.math.abs
 
 private const val EDGE_ZONE_PX = 100f
 private const val SCROLL_STEP_PX = 14f
@@ -67,7 +65,10 @@ internal class FolderDragState(private val list: LazyListState, private val scop
         downPosition = position
         lastPosition = position
         downTime = time
-        holding = scope.launch { delay(timeout); if (!abandoned && captured) startAt(downPosition, current) }
+        holding = scope.launch {
+            delay(timeout)
+            if (!abandoned && captured) startAt(downPosition, current)
+        }
         return true
     }
 
@@ -119,13 +120,19 @@ internal class FolderDragState(private val list: LazyListState, private val scop
                     pointerY > layout.viewportEndOffset - EDGE_ZONE_PX -> SCROLL_STEP_PX
                     else -> 0f
                 }
-                if (delta != 0f) { list.scrollBy(delta); updateTarget() }
+                if (delta != 0f) {
+                    list.scrollBy(delta)
+                    updateTarget()
+                }
                 delay(FRAME_MS)
             }
         }
     }
 
-    fun drag(delta: Float) { pointerY += delta; updateTarget() }
+    fun drag(delta: Float) {
+        pointerY += delta
+        updateTarget()
+    }
 
     private fun updateTarget() {
         val parent = folders.firstOrNull { it.name == source }?.parentName
@@ -166,7 +173,9 @@ internal fun FolderDragHandle(name: String, drag: FolderDragState, folders: List
     val configuration = LocalViewConfiguration.current
     val disallow = remember { RequestDisallowInterceptTouchEvent() }
     DisposableEffect(name) { onDispose { drag.handleBounds(name, null) } }
-    Icon(Icons.Default.DragIndicator, stringResource(R.string.folder_drag_handle, name),
+    Icon(
+        Icons.Default.DragIndicator,
+        stringResource(R.string.folder_drag_handle, name),
         modifier = Modifier.size(48.dp).testTag("folder_drag_$name")
             .onGloballyPositioned { drag.handleBounds(name, it) }
             .pointerInteropFilter(requestDisallowInterceptTouchEvent = disallow) { event ->
@@ -178,11 +187,17 @@ internal fun FolderDragHandle(name: String, drag: FolderDragState, folders: List
                         disallow(true)
                         drag.nativeDown(position, event.eventTime, folders, configuration.longPressTimeoutMillis)
                     }
-                    MotionEvent.ACTION_MOVE -> drag.nativeMove(position, event.eventTime, folders,
-                        configuration.longPressTimeoutMillis, configuration.touchSlop)
+                    MotionEvent.ACTION_MOVE -> drag.nativeMove(
+                        position,
+                        event.eventTime,
+                        folders,
+                        configuration.longPressTimeoutMillis,
+                        configuration.touchSlop
+                    )
                     MotionEvent.ACTION_UP -> drag.nativeEnd(true, move)
                     MotionEvent.ACTION_CANCEL, MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_POINTER_UP -> drag.nativeEnd(false, move)
                     else -> false
                 }
-            })
+            }
+    )
 }

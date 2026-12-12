@@ -1,21 +1,24 @@
 package dev.dettmer.simplenotes.ui.main
 
-import android.content.Context
 import android.app.Application
+import android.content.Context
 import android.graphics.Bitmap
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
-import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.core.app.ApplicationProvider
+import dev.dettmer.simplenotes.R
+import dev.dettmer.simplenotes.ui.settings.SettingsViewModel
+import dev.dettmer.simplenotes.ui.settings.screens.DisplaySettingsScreen
 import dev.dettmer.simplenotes.ui.theme.ColorPalettes
 import dev.dettmer.simplenotes.ui.theme.ColorTheme
 import dev.dettmer.simplenotes.ui.theme.LocalHomeAccent
@@ -23,10 +26,7 @@ import dev.dettmer.simplenotes.ui.theme.SimpleNotesTheme
 import dev.dettmer.simplenotes.ui.theme.SunnyColors
 import dev.dettmer.simplenotes.ui.theme.ThemeMode
 import dev.dettmer.simplenotes.ui.theme.ThemePreferences
-import dev.dettmer.simplenotes.ui.settings.SettingsViewModel
-import dev.dettmer.simplenotes.ui.settings.screens.DisplaySettingsScreen
 import dev.dettmer.simplenotes.utils.Constants
-import dev.dettmer.simplenotes.R
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -74,8 +74,10 @@ class ThemeConsistencyTest {
         compose.waitForIdle()
         assertEquals(SunnyColors.Yellow, accent)
         assertEquals(SunnyColors.ActionGold, primary)
-        assertEquals(SunnyColors.Cream,
-            ColorPalettes.getColorScheme(ColorTheme.YELLOW, false, false, context).surfaceContainerLow)
+        assertEquals(
+            SunnyColors.Cream,
+            ColorPalettes.getColorScheme(ColorTheme.YELLOW, false, false, context).surfaceContainerLow
+        )
         compose.runOnIdle { selection.value = ColorTheme.BLUE }
         compose.waitForIdle()
         val blue = ColorPalettes.getColorScheme(ColorTheme.BLUE, false, false, context)

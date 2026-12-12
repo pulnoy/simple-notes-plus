@@ -12,11 +12,11 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.insert
 import androidx.compose.foundation.text.input.placeCursorAtEnd
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Stop
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -40,8 +40,8 @@ import androidx.compose.ui.unit.dp
 import dev.dettmer.simplenotes.storage.AssetStore
 import java.io.File
 import java.util.UUID
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 private val AUDIO_REFERENCE_REGEX = Regex(
     """\[audio]\(\.assets/([A-Za-z0-9][A-Za-z0-9._-]*\.(?:m4a|mp4|aac|wav|ogg))\)""",
@@ -101,7 +101,7 @@ fun AudioRecorderDialog(onDismiss: () -> Unit, onSaved: (String) -> Unit) {
         title = { Text(if (recording) "Enregistrement en cours…" else "Note audio") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(if (recording) "Enregistrement · ${elapsedSeconds} s" else "L’audio sera joint à la note.")
+                Text(if (recording) "Enregistrement · $elapsedSeconds s" else "L’audio sera joint à la note.")
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 Button(
                     enabled = !saving,

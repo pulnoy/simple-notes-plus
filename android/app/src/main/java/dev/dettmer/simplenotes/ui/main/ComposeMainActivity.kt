@@ -28,8 +28,8 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.google.android.material.color.DynamicColors
 import dev.dettmer.simplenotes.BuildConfig
 import dev.dettmer.simplenotes.R
-import dev.dettmer.simplenotes.models.NoteType
 import dev.dettmer.simplenotes.models.NewNoteAction
+import dev.dettmer.simplenotes.models.NoteType
 import dev.dettmer.simplenotes.models.SyncStatus
 import dev.dettmer.simplenotes.security.AppLock
 import dev.dettmer.simplenotes.security.AppLockGate
@@ -442,7 +442,6 @@ class ComposeMainActivity : FragmentActivity() {
         )
         settingsLauncher.launch(intent, options)
     }
-
 
     private fun requestNotificationPermission() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {

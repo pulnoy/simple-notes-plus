@@ -46,7 +46,7 @@ import dev.dettmer.simplenotes.utils.Constants
  * │  ( ) Name                       │
  * │  ( ) Type                       │
  * ├─────────────────────────────────┤
- * │ [Default]              [Close]  │
+ * │ [Default] [Close]  │
  * └─────────────────────────────────┘
  *
  * "Default" erscheint nur, wenn die Sortierung vom App-Default abweicht — sonst ist der Knopf

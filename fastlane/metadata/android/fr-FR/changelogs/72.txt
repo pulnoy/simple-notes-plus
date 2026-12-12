@@ -1,0 +1,3 @@
+Recherche compacte : touchez la loupe pour rechercher, choisir un dossier et trier.
+Chaque dossier et sous-dossier conserve son affichage grille ou liste.
+L’application s’ouvre sur Favoris. Les notes déjà épinglées deviennent des favoris marqués d’une étoile et restent dans leur dossier d’origine.

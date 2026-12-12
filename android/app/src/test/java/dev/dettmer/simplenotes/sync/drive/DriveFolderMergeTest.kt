@@ -16,7 +16,8 @@ class DriveFolderMergeTest {
         val changed = child.copy(color = "#CCFF90", order = 2, updatedAt = 20)
         val backToFirst = mergeDriveFolderMetadata(
             listOf(DriveSnapshot(deviceId = "B", versions = emptyList(), folders = listOf(changed))),
-            listOf(root, child), emptySet()
+            listOf(root, child),
+            emptySet()
         )
         assertEquals(changed, backToFirst.first { it.name == "Trips" })
     }

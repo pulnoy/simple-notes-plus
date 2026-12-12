@@ -29,6 +29,7 @@ fun List<Folder>.subtreeNames(selected: Set<String>): Set<String> {
 fun List<Folder>.folderTree(): List<Pair<Folder, Int>> {
     val result = mutableListOf<Pair<Folder, Int>>()
     val visited = mutableSetOf<String>()
+
     fun visit(folder: Folder, depth: Int) {
         if (!visited.add(folder.name)) return
         result.add(folder to depth)

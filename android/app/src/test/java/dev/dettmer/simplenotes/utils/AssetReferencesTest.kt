@@ -52,10 +52,12 @@ class AssetReferencesTest {
     @Test fun `audio in trash and archive remains referenced`() {
         assertEquals(
             setOf("trash.m4a", "archive.m4a"),
-            AssetReferences.extractAllReferenced(listOf(
-                note("[audio](.assets/trash.m4a)", trashedAt = 1L),
-                note("[audio](.assets/archive.m4a)", archivedAt = 1L)
-            ))
+            AssetReferences.extractAllReferenced(
+                listOf(
+                    note("[audio](.assets/trash.m4a)", trashedAt = 1L),
+                    note("[audio](.assets/archive.m4a)", archivedAt = 1L)
+                )
+            )
         )
     }
 

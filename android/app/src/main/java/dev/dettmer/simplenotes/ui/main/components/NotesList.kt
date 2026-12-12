@@ -62,6 +62,7 @@ fun NotesList(
     showTimestamp: Boolean = true,
     showTypeIcon: Boolean = true,
     showFolderLabels: Boolean = false, // 🆕 v2.16.0 (#141): Suche zeigt Treffer aus allen Ordnern
+    showPinnedHeader: Boolean = true,
     listState: LazyListState = rememberLazyListState(),
     folders: List<Folder> = emptyList(), // 🆕 v2.7.0 (Folders): List<Folder>
     folderNoteCounts: Map<String, Int> = emptyMap(),
@@ -85,9 +86,9 @@ fun NotesList(
 
     // 🆕 section reordering: a section only counts for move-up/down adjacency if its header is
     // actually rendered this frame (mirrors each section's existing visibility rule).
-    val headerVisible = remember(pinnedNotes, folders, showNotesHeader) {
+    val headerVisible = remember(pinnedNotes, folders, showNotesHeader, showPinnedHeader) {
         mapOf(
-            SECTION_PINNED to pinnedNotes.isNotEmpty(),
+            SECTION_PINNED to (showPinnedHeader && pinnedNotes.isNotEmpty()),
             SECTION_FOLDERS to folders.isNotEmpty(),
             SECTION_NOTES to showNotesHeader
         )
@@ -111,16 +112,18 @@ fun NotesList(
             when (section) {
                 SECTION_PINNED -> {
                     if (pinnedNotes.isNotEmpty()) {
-                        item(key = "header_pinned", contentType = "SectionHeader") {
-                            SectionHeaderText(
-                                text = stringResource(R.string.section_pinned),
-                                collapsed = SECTION_PINNED in collapsedSections,
-                                onToggleCollapse = { onToggleSection(SECTION_PINNED) },
-                                canMoveUp = adjacentSection(SECTION_PINNED, -1) != null,
-                                canMoveDown = adjacentSection(SECTION_PINNED, +1) != null,
-                                onMoveUp = { onMoveSection(SECTION_PINNED, adjacentSection(SECTION_PINNED, -1)) },
-                                onMoveDown = { onMoveSection(SECTION_PINNED, adjacentSection(SECTION_PINNED, +1)) }
-                            )
+                        if (showPinnedHeader) {
+                            item(key = "header_pinned", contentType = "SectionHeader") {
+                                SectionHeaderText(
+                                    text = stringResource(R.string.section_pinned),
+                                    collapsed = SECTION_PINNED in collapsedSections,
+                                    onToggleCollapse = { onToggleSection(SECTION_PINNED) },
+                                    canMoveUp = adjacentSection(SECTION_PINNED, -1) != null,
+                                    canMoveDown = adjacentSection(SECTION_PINNED, +1) != null,
+                                    onMoveUp = { onMoveSection(SECTION_PINNED, adjacentSection(SECTION_PINNED, -1)) },
+                                    onMoveDown = { onMoveSection(SECTION_PINNED, adjacentSection(SECTION_PINNED, +1)) }
+                                )
+                            }
                         }
                         if (SECTION_PINNED !in collapsedSections) {
                             items(items = pinnedNotes, key = { it.id }, contentType = { "PinnedNoteCard" }) { note ->

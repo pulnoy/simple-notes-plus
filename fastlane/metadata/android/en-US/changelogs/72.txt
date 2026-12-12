@@ -1,0 +1,3 @@
+Compact search: tap the magnifying glass to show search, folder scope and sorting.
+Each folder remembers its own grid or list view, including subfolders.
+Favorites is now the startup view. Previously pinned notes become starred favorites and remain in their original folder.

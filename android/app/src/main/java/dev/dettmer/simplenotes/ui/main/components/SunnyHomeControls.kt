@@ -32,8 +32,10 @@ fun SunnyHomeControls(query: String, onQuery: (String) -> Unit) {
         placeholder = { Text(stringResource(R.string.home_search)) },
         leadingIcon = { Icon(Icons.Outlined.Search, null) },
         trailingIcon = {
-            if (query.isNotEmpty()) IconButton(onClick = { onQuery("") }) {
-                Icon(Icons.Default.Close, stringResource(R.string.home_clear_search))
+            if (query.isNotEmpty()) {
+                IconButton(onClick = { onQuery("") }) {
+                    Icon(Icons.Default.Close, stringResource(R.string.home_clear_search))
+                }
             }
         },
         shape = RoundedCornerShape(32.dp), singleLine = true,
@@ -42,7 +44,8 @@ fun SunnyHomeControls(query: String, onQuery: (String) -> Unit) {
         colors = TextFieldDefaults.colors(
             focusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
             unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-            focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
+            focusedIndicatorColor = Color.Transparent,
+            unfocusedIndicatorColor = Color.Transparent,
             cursorColor = MaterialTheme.colorScheme.onSurface
         )
     )

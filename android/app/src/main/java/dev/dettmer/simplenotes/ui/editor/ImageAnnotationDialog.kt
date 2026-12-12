@@ -47,8 +47,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Path
@@ -87,6 +87,7 @@ private sealed interface AnnotationAction {
     ) : AnnotationAction
 
     data class TextAction(val text: String, val position: Offset, val color: Color) : AnnotationAction
+
     data class EraserAction(val points: List<Offset>, val widthFraction: Float) : AnnotationAction
 }
 
@@ -143,7 +144,8 @@ private class AnnotationEditorState {
                 AnnotationAction.EraserAction(points, strokeWidth * ERASER_WIDTH_MULTIPLIER)
             } else {
                 AnnotationAction.StrokeAction(
-                    points, selectedColor,
+                    points,
+                    selectedColor,
                     strokeWidth * if (highlighter) HIGHLIGHTER_WIDTH_MULTIPLIER else 1f,
                     if (highlighter) HIGHLIGHTER_ALPHA else 1f
                 )
@@ -227,7 +229,8 @@ private fun AnnotationScaffold(
             }
             if (editor.saveError) {
                 Text(
-                    "Impossible d’enregistrer le dessin.", color = Color.White,
+                    "Impossible d’enregistrer le dessin.",
+                    color = Color.White,
                     modifier = Modifier.align(Alignment.TopCenter)
                 )
             }
@@ -339,7 +342,10 @@ private fun AnnotationCanvas(image: ImageBitmap, editor: AnnotationEditorState, 
 private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawAnnotation(action: AnnotationAction) {
     when (action) {
         is AnnotationAction.StrokeAction -> drawNormalizedPath(
-            action.points, action.color, action.widthFraction, action.alpha
+            action.points,
+            action.color,
+            action.widthFraction,
+            action.alpha
         )
         is AnnotationAction.TextAction -> drawContext.canvas.nativeCanvas.drawText(
             action.text,
@@ -352,13 +358,20 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawAnnotation(acti
             }
         )
         is AnnotationAction.EraserAction -> drawNormalizedPath(
-            action.points, Color.Transparent, action.widthFraction, 1f, BlendMode.Clear
+            action.points,
+            Color.Transparent,
+            action.widthFraction,
+            1f,
+            BlendMode.Clear
         )
     }
 }
 
 private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawNormalizedPath(
-    points: List<Offset>, color: Color, widthFraction: Float, alpha: Float,
+    points: List<Offset>,
+    color: Color,
+    widthFraction: Float,
+    alpha: Float,
     blendMode: BlendMode = BlendMode.SrcOver
 ) {
     if (points.size < 2) return
@@ -382,9 +395,19 @@ private fun AnnotationToolbar(editor: AnnotationEditorState) {
     val movingText = editor.movingText
     val strokeWidth = editor.strokeWidth
     val onColor: (Color) -> Unit = { editor.selectedColor = it }
-    val onHighlighter = { editor.highlighter = !editor.highlighter; editor.eraser = false }
-    val onEraser = { editor.eraser = !editor.eraser; editor.highlighter = false }
-    val onMoveText = { editor.movingText = !editor.movingText; editor.eraser = false; editor.highlighter = false }
+    val onHighlighter = {
+        editor.highlighter = !editor.highlighter
+        editor.eraser = false
+    }
+    val onEraser = {
+        editor.eraser = !editor.eraser
+        editor.highlighter = false
+    }
+    val onMoveText = {
+        editor.movingText = !editor.movingText
+        editor.eraser = false
+        editor.highlighter = false
+    }
     val onStrokeWidth: (Float) -> Unit = { editor.strokeWidth = it }
     val onText = { editor.showTextDialog = true }
     Column(
@@ -395,41 +418,41 @@ private fun AnnotationToolbar(editor: AnnotationEditorState) {
     ) {
         Text("Épaisseur du trait")
         Slider(value = strokeWidth, onValueChange = onStrokeWidth, valueRange = MIN_STROKE_WIDTH..MAX_STROKE_WIDTH)
-    Row(
-        horizontalArrangement = Arrangement.SpaceEvenly,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        listOf(Color.Red, Color.Yellow, Color.Green, Color.Blue, Color.White, Color.Black).forEach { color ->
-            Button(
-                onClick = { onColor(color) },
-                modifier = Modifier.size(if (selectedColor == color) 38.dp else 32.dp),
-                shape = CircleShape,
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
-            ) { Box(Modifier.fillMaxSize().background(color, CircleShape)) }
+        Row(
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            listOf(Color.Red, Color.Yellow, Color.Green, Color.Blue, Color.White, Color.Black).forEach { color ->
+                Button(
+                    onClick = { onColor(color) },
+                    modifier = Modifier.size(if (selectedColor == color) 38.dp else 32.dp),
+                    shape = CircleShape,
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
+                ) { Box(Modifier.fillMaxSize().background(color, CircleShape)) }
+            }
         }
-    }
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceEvenly,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        IconButton(onClick = onHighlighter) {
-            Icon(
-                Icons.Default.Brush,
-                contentDescription = "Surligneur",
-                tint = if (highlighter) Color.Yellow else MaterialTheme.colorScheme.onSurface
-            )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onHighlighter) {
+                Icon(
+                    Icons.Default.Brush,
+                    contentDescription = "Surligneur",
+                    tint = if (highlighter) Color.Yellow else MaterialTheme.colorScheme.onSurface
+                )
+            }
+            IconButton(onClick = onText) {
+                Icon(Icons.Default.TextFields, contentDescription = "Ajouter du texte")
+            }
+            TextButton(onClick = onEraser) {
+                Text("Gomme", color = if (eraser) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+            }
+            TextButton(onClick = onMoveText) {
+                Text("Déplacer", color = if (movingText) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+            }
         }
-        IconButton(onClick = onText) {
-            Icon(Icons.Default.TextFields, contentDescription = "Ajouter du texte")
-        }
-        TextButton(onClick = onEraser) {
-            Text("Gomme", color = if (eraser) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
-        }
-        TextButton(onClick = onMoveText) {
-            Text("Déplacer", color = if (movingText) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
-        }
-    }
     }
 }
 
@@ -468,14 +491,17 @@ private suspend fun saveAnnotatedBitmap(
                     moveTo(action.points.first().x * output.width, action.points.first().y * output.height)
                     action.points.drop(1).forEach { lineTo(it.x * output.width, it.y * output.height) }
                 }
-                overlayCanvas.drawPath(path, AndroidPaint(AndroidPaint.ANTI_ALIAS_FLAG).apply {
-                    color = action.color.toArgb()
-                    alpha = (action.alpha * COLOR_CHANNEL_MAX).toInt()
-                    style = AndroidPaint.Style.STROKE
-                    strokeCap = AndroidPaint.Cap.ROUND
-                    strokeJoin = AndroidPaint.Join.ROUND
-                    strokeWidth = output.width.coerceAtMost(output.height) * action.widthFraction
-                })
+                overlayCanvas.drawPath(
+                    path,
+                    AndroidPaint(AndroidPaint.ANTI_ALIAS_FLAG).apply {
+                        color = action.color.toArgb()
+                        alpha = (action.alpha * COLOR_CHANNEL_MAX).toInt()
+                        style = AndroidPaint.Style.STROKE
+                        strokeCap = AndroidPaint.Cap.ROUND
+                        strokeJoin = AndroidPaint.Join.ROUND
+                        strokeWidth = output.width.coerceAtMost(output.height) * action.widthFraction
+                    }
+                )
             }
             is AnnotationAction.TextAction -> overlayCanvas.drawText(
                 action.text,
@@ -492,13 +518,16 @@ private suspend fun saveAnnotatedBitmap(
                     moveTo(action.points.first().x * output.width, action.points.first().y * output.height)
                     action.points.drop(1).forEach { lineTo(it.x * output.width, it.y * output.height) }
                 }
-                overlayCanvas.drawPath(path, AndroidPaint(AndroidPaint.ANTI_ALIAS_FLAG).apply {
-                    style = AndroidPaint.Style.STROKE
-                    strokeCap = AndroidPaint.Cap.ROUND
-                    strokeJoin = AndroidPaint.Join.ROUND
-                    strokeWidth = output.width.coerceAtMost(output.height) * action.widthFraction
-                    xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR)
-                })
+                overlayCanvas.drawPath(
+                    path,
+                    AndroidPaint(AndroidPaint.ANTI_ALIAS_FLAG).apply {
+                        style = AndroidPaint.Style.STROKE
+                        strokeCap = AndroidPaint.Cap.ROUND
+                        strokeJoin = AndroidPaint.Join.ROUND
+                        strokeWidth = output.width.coerceAtMost(output.height) * action.widthFraction
+                        xfermode = android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.CLEAR)
+                    }
+                )
             }
         }
     }
@@ -513,6 +542,8 @@ private suspend fun saveAnnotatedBitmap(
 }
 
 private fun Color.toArgb(): Int = android.graphics.Color.argb(
-    (alpha * COLOR_CHANNEL_MAX).toInt(), (red * COLOR_CHANNEL_MAX).toInt(),
-    (green * COLOR_CHANNEL_MAX).toInt(), (blue * COLOR_CHANNEL_MAX).toInt()
+    (alpha * COLOR_CHANNEL_MAX).toInt(),
+    (red * COLOR_CHANNEL_MAX).toInt(),
+    (green * COLOR_CHANNEL_MAX).toInt(),
+    (blue * COLOR_CHANNEL_MAX).toInt()
 )

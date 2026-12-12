@@ -177,10 +177,18 @@ fun SettingsMainScreen(
 
                 SettingsCard(
                     icon = Icons.Default.Cloud,
-                    title = if (driveSyncEnabled) stringResource(R.string.drive_sync_title)
-                        else stringResource(R.string.settings_server),
-                    subtitle = if (driveSyncEnabled) driveAccountEmail
-                        else if (!offlineMode && isConfigured) "$serverUrl/$syncFolderName" else null,
+                    title = if (driveSyncEnabled) {
+                        stringResource(R.string.drive_sync_title)
+                    } else {
+                        stringResource(R.string.settings_server)
+                    },
+                    subtitle = if (driveSyncEnabled) {
+                        driveAccountEmail
+                    } else if (!offlineMode && isConfigured) {
+                        "$serverUrl/$syncFolderName"
+                    } else {
+                        null
+                    },
                     statusText = when {
                         offlineMode ->
                             stringResource(R.string.settings_server_status_offline_mode)

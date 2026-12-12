@@ -9,8 +9,10 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import dev.dettmer.simplenotes.R
+import dev.dettmer.simplenotes.images.ClipboardImageImporter
 import dev.dettmer.simplenotes.images.ImageCompressionMode
 import dev.dettmer.simplenotes.images.ImageProcessor
+import dev.dettmer.simplenotes.markdown.HtmlToMarkdown
 import dev.dettmer.simplenotes.markdown.MarkdownEngine
 import dev.dettmer.simplenotes.models.ChecklistItem
 import dev.dettmer.simplenotes.models.ChecklistSortOption
@@ -167,10 +169,38 @@ class NoteEditorViewModel(application: Application, private val savedStateHandle
                 .toEnumOrDefault(ImageCompressionMode.valueOf(Constants.DEFAULT_IMAGE_COMPRESSION_MODE))
             val processed = imageProcessor.process(uri, mode)
             assetStore.saveAsset(processed.bytes, processed.ext)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             Logger.e(TAG, "Failed to attach image", e)
             emitSnackbar(getApplication<Application>().getString(R.string.image_attach_failed))
             null
+        } finally {
+            _isAttachingImage.value = false
+        }
+    }
+
+    suspend fun convertPastedHtml(html: String, plain: String): String {
+        val sources = withContext(Dispatchers.Default) { HtmlToMarkdown.imageSources(html) }
+        val assets = mutableMapOf<String, String>()
+        val mode = prefs.getString(Constants.KEY_IMAGE_COMPRESSION_MODE, Constants.DEFAULT_IMAGE_COMPRESSION_MODE)
+            .toEnumOrDefault(ImageCompressionMode.valueOf(Constants.DEFAULT_IMAGE_COMPRESSION_MODE))
+        var failed = false
+        _isAttachingImage.value = sources.isNotEmpty()
+        try {
+            val importer = ClipboardImageImporter(getApplication())
+            for (source in sources) {
+                try {
+                    assets[source] = importer.importImage(source, mode)
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Logger.w(TAG, "Clipboard image import failed: ${e.javaClass.simpleName}")
+                    failed = true
+                }
+            }
+            if (failed) emitSnackbar(getApplication<Application>().getString(R.string.image_attach_failed))
+            return withContext(Dispatchers.Default) { HtmlToMarkdown.convert(html, plain, assets) }
         } finally {
             _isAttachingImage.value = false
         }

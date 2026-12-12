@@ -44,4 +44,7 @@ Thumbs.db
 *~
 test-apks/
 server-test/
+android/.build-*/
+android/build-*.init.gradle
+android/app/src/main/assets/changelog.fr.md
 

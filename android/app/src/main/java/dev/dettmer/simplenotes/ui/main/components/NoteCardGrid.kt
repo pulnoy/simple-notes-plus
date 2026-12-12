@@ -13,12 +13,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.filled.Checklist
-import androidx.compose.ui.platform.testTag
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Checklist
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -34,6 +33,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -42,9 +42,9 @@ import dev.dettmer.simplenotes.R
 import dev.dettmer.simplenotes.markdown.noteCardMarkdownPreview
 import dev.dettmer.simplenotes.models.Note
 import dev.dettmer.simplenotes.models.NoteType
+import dev.dettmer.simplenotes.ui.theme.LocalHomeAccent
 import dev.dettmer.simplenotes.ui.theme.NoteColorPalette
 import dev.dettmer.simplenotes.ui.theme.NotePreviewLength
-import dev.dettmer.simplenotes.ui.theme.LocalHomeAccent
 import dev.dettmer.simplenotes.utils.toReadableTime
 
 private const val NOTE_COLOR_STRENGTH = 0.4f
@@ -69,15 +69,20 @@ fun NoteCardGrid(
     onLongClick: () -> Unit
 ) {
     val display = remember(previewLength, showTimestamp, showFolderLabel, timestampTicker, listMode) {
-        CardDisplay(if (listMode) previewLength.listLines else previewLength.gridLargeLines,
-            previewLength.itemMaxLines, showTimestamp, showFolderLabel)
+        CardDisplay(
+            if (listMode) previewLength.listLines else previewLength.gridLargeLines,
+            previewLength.itemMaxLines,
+            showTimestamp,
+            showFolderLabel
+        )
     }
     val shape = RoundedCornerShape(22.dp)
     Card(
         modifier = modifier.fillMaxWidth().then(
             if (isSelected) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, shape) else Modifier
         ).combinedClickable(onClick = onClick, onLongClick = onLongClick),
-        shape = shape, colors = CardDefaults.cardColors(containerColor = homeCardColor(note)),
+        shape = shape,
+        colors = CardDefaults.cardColors(containerColor = homeCardColor(note)),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -114,19 +119,36 @@ private fun HomeCardTitle(note: Note, selected: Boolean, selectionMode: Boolean,
         }
     }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        if (showPin) Icon(
-            if (note.noteType == NoteType.CHECKLIST) Icons.Default.Checklist else Icons.Outlined.Description,
-            stringResource(if (note.noteType == NoteType.CHECKLIST) R.string.fab_checklist else R.string.fab_text_note),
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(19.dp).testTag("note_type_${note.id}")
+        if (showPin) {
+            Icon(
+                if (note.noteType == NoteType.CHECKLIST) Icons.Default.Checklist else Icons.Outlined.Description,
+                stringResource(if (note.noteType == NoteType.CHECKLIST) R.string.fab_checklist else R.string.fab_text_note),
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(19.dp).testTag("note_type_${note.id}")
+            )
+        }
+        if (note.isPinned == true) {
+            Icon(
+                Icons.Default.Star,
+                stringResource(R.string.home_favorites),
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(19.dp)
+            )
+        }
+        Text(
+            title,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
         )
-        if (note.isPinned == true && showPin) Icon(Icons.Default.PushPin, stringResource(R.string.section_pinned),
-            tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(19.dp))
-        Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
-            maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         IconButton(onClick = onMenu, modifier = Modifier.size(28.dp)) {
-            Icon(if (selectionMode && selected) Icons.Default.Check else Icons.Default.MoreVert,
-                stringResource(R.string.home_note_actions), modifier = Modifier.size(20.dp))
+            Icon(
+                if (selectionMode && selected) Icons.Default.Check else Icons.Default.MoreVert,
+                stringResource(R.string.home_note_actions),
+                modifier = Modifier.size(20.dp)
+            )
         }
     }
 }
@@ -142,9 +164,16 @@ private fun HomeCardBody(note: Note, display: CardDisplay) {
         val text = HomeAttachments.previewText(note.content)
         val body = if (note.title.isBlank() && image == null && audio == null) text.substringAfter('\n', "") else text
         val preview = noteCardMarkdownPreview(body)
-        if (preview.isNotBlank()) Text(preview, style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = display.lines,
-            overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("note_preview_${note.id}"))
+        if (preview.isNotBlank()) {
+            Text(
+                preview,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = display.lines,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.testTag("note_preview_${note.id}")
+            )
+        }
     }
     if (image != null) HomePhotoPreview(image)
     if (audio != null) HomeAudioPreview(audio)
@@ -160,19 +189,36 @@ private fun HomeChecklist(note: Note, display: CardDisplay) {
         visible.forEach { item ->
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 val shape = RoundedCornerShape(5.dp)
-                Box(Modifier.size(22.dp).background(
-                    if (item.isChecked) LocalHomeAccent.current.color else Color.Transparent, shape
-                ).border(1.dp, if (item.isChecked) LocalHomeAccent.current.color else MaterialTheme.colorScheme.outline, shape),
-                    contentAlignment = Alignment.Center) {
-                    if (item.isChecked) Icon(Icons.Default.Check, null, modifier = Modifier.size(17.dp),
-                        tint = LocalHomeAccent.current.onColor)
+                Box(
+                    Modifier.size(22.dp).background(
+                        if (item.isChecked) LocalHomeAccent.current.color else Color.Transparent,
+                        shape
+                    ).border(1.dp, if (item.isChecked) LocalHomeAccent.current.color else MaterialTheme.colorScheme.outline, shape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (item.isChecked) {
+                        Icon(
+                            Icons.Default.Check,
+                            null,
+                            modifier = Modifier.size(17.dp),
+                            tint = LocalHomeAccent.current.onColor
+                        )
+                    }
                 }
-                Text(item.text, style = MaterialTheme.typography.bodyMedium, maxLines = display.itemLines,
-                    overflow = TextOverflow.Ellipsis)
+                Text(
+                    item.text,
+                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = display.itemLines,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
-        if (items.size > visible.size) Text(stringResource(R.string.checklist_items_more, items.size - visible.size),
-            style = MaterialTheme.typography.labelSmall)
+        if (items.size > visible.size) {
+            Text(
+                stringResource(R.string.checklist_items_more, items.size - visible.size),
+                style = MaterialTheme.typography.labelSmall
+            )
+        }
     }
 }
 
@@ -180,17 +226,35 @@ private fun HomeChecklist(note: Note, display: CardDisplay) {
 private fun HomeCardFooter(note: Note, display: CardDisplay, sync: Boolean) {
     val context = LocalContext.current
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        if (display.timestamp) Text(note.updatedAt.toReadableTime(context), style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
-            modifier = Modifier.weight(1f).testTag("note_timestamp_${note.id}"))
-        if (display.folder && note.folderName != null) Text(note.folderName,
-            style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.widthIn(max = 96.dp).background(
-                MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.5f), RoundedCornerShape(18.dp))
-                .padding(horizontal = 8.dp, vertical = 5.dp))
+        if (display.timestamp) {
+            Text(
+                note.updatedAt.toReadableTime(context),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                modifier = Modifier.weight(1f).testTag("note_timestamp_${note.id}")
+            )
+        }
+        if (display.folder && note.folderName != null) {
+            Text(
+                note.folderName,
+                style = MaterialTheme.typography.labelSmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.widthIn(max = 96.dp).background(
+                    MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.5f),
+                    RoundedCornerShape(18.dp)
+                )
+                    .padding(horizontal = 8.dp, vertical = 5.dp)
+            )
+        }
         if (sync && note.syncStatus != dev.dettmer.simplenotes.models.SyncStatus.SYNCED) {
-            Icon(syncStatusIcon(note.syncStatus), syncStatusDescription(note.syncStatus),
-                tint = syncStatusTint(note.syncStatus), modifier = Modifier.size(14.dp))
+            Icon(
+                syncStatusIcon(note.syncStatus),
+                syncStatusDescription(note.syncStatus),
+                tint = syncStatusTint(note.syncStatus),
+                modifier = Modifier.size(14.dp)
+            )
         }
     }
 }

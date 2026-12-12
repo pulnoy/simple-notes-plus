@@ -7,8 +7,8 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.lifecycle.SavedStateHandle
@@ -20,6 +20,7 @@ import dev.dettmer.simplenotes.backup.BackupManager
 import dev.dettmer.simplenotes.backup.RestoreMode
 import dev.dettmer.simplenotes.images.ImageCompressionMode
 import dev.dettmer.simplenotes.images.ImageProcessor
+import dev.dettmer.simplenotes.storage.FolderStore
 import dev.dettmer.simplenotes.ui.editor.NoteEditorViewModel
 import dev.dettmer.simplenotes.ui.editor.components.WordCounterVisibility
 import dev.dettmer.simplenotes.ui.theme.ColorTheme
@@ -29,7 +30,6 @@ import dev.dettmer.simplenotes.ui.theme.SimpleNotesTheme
 import dev.dettmer.simplenotes.ui.theme.ThemeMode
 import dev.dettmer.simplenotes.ui.theme.ThemePreferences
 import dev.dettmer.simplenotes.utils.Constants
-import dev.dettmer.simplenotes.storage.FolderStore
 import java.io.File
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
@@ -124,10 +124,12 @@ class SettingsRegressionTest {
         compose.onNodeWithText(app.getString(R.string.display_settings_title)).assertIsDisplayed()
         compose.runOnIdle { assertEquals(SettingsRoute.Display.route, navigation.currentDestination?.route) }
         compose.runOnIdle { navigation.popBackStack() }
-        val routes = listOf(SettingsRoute.Server, SettingsRoute.Sync, SettingsRoute.Backup,
+        val routes = listOf(
+            SettingsRoute.Server, SettingsRoute.Sync, SettingsRoute.Backup,
             SettingsRoute.Security, SettingsRoute.Import, SettingsRoute.Trash, SettingsRoute.ActivityLog,
             SettingsRoute.Language, SettingsRoute.Debug, SettingsRoute.CalendarParsingExperiment,
-            SettingsRoute.About, SettingsRoute.Changelog, SettingsRoute.Contributors)
+            SettingsRoute.About, SettingsRoute.Changelog, SettingsRoute.Contributors
+        )
         routes.forEach { route ->
             compose.runOnIdle { navigation.navigate(route.route) }
             compose.waitForIdle()

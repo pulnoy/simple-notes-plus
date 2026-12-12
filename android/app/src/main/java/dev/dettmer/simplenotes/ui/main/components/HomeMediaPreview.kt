@@ -44,13 +44,12 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import coil3.compose.AsyncImage
 import dev.dettmer.simplenotes.R
 import dev.dettmer.simplenotes.storage.AssetStore
-import dev.dettmer.simplenotes.ui.theme.LocalHomeAccent
 import dev.dettmer.simplenotes.sync.SyncEventBus
+import dev.dettmer.simplenotes.ui.theme.LocalHomeAccent
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.withContext
-
 
 @Composable
 private fun attachmentFile(name: String): Pair<File, Long> {
@@ -75,9 +74,13 @@ fun HomePhotoPreview(name: String) {
         }
     } else {
         androidx.compose.runtime.key(name, revision) {
-            AsyncImage(model = file, contentDescription = stringResource(R.string.home_photo_preview),
-                contentScale = ContentScale.Crop, onError = { failed = true },
-                modifier = Modifier.fillMaxWidth().height(116.dp).clip(RoundedCornerShape(14.dp)))
+            AsyncImage(
+                model = file,
+                contentDescription = stringResource(R.string.home_photo_preview),
+                contentScale = ContentScale.Crop,
+                onError = { failed = true },
+                modifier = Modifier.fillMaxWidth().height(116.dp).clip(RoundedCornerShape(14.dp))
+            )
         }
     }
 }
@@ -96,23 +99,34 @@ fun HomeAudioPreview(name: String) {
             if (event == Lifecycle.Event.ON_STOP) HomeAudioPlayer.stop(name)
         }
         lifecycle.addObserver(observer)
-        onDispose { lifecycle.removeObserver(observer); HomeAudioPlayer.stop(name) }
+        onDispose {
+            lifecycle.removeObserver(observer)
+            HomeAudioPlayer.stop(name)
+        }
     }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Surface(onClick = { HomeAudioPlayer.toggle(name, file) }, enabled = duration != null,
-            shape = CircleShape, color = LocalHomeAccent.current.color,
-            contentColor = LocalHomeAccent.current.onColor) {
+        Surface(
+            onClick = { HomeAudioPlayer.toggle(name, file) },
+            enabled = duration != null,
+            shape = CircleShape,
+            color = LocalHomeAccent.current.color,
+            contentColor = LocalHomeAccent.current.onColor
+        ) {
             Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                Icon(if (current == name) Icons.Default.Pause else Icons.Default.PlayArrow,
-                    stringResource(if (current == name) R.string.home_pause_audio else R.string.home_play_audio))
+                Icon(
+                    if (current == name) Icons.Default.Pause else Icons.Default.PlayArrow,
+                    stringResource(if (current == name) R.string.home_pause_audio else R.string.home_play_audio)
+                )
             }
         }
         AudioVisualIndicator(Modifier.weight(1f))
         Text(duration?.let(HomeAttachments::durationLabel) ?: "—:—", style = MaterialTheme.typography.labelMedium)
     }
     if (duration == null || failure == name) {
-        Text(stringResource(if (!file.exists()) R.string.home_audio_pending else R.string.home_audio_unavailable),
-            style = MaterialTheme.typography.labelSmall)
+        Text(
+            stringResource(if (!file.exists()) R.string.home_audio_pending else R.string.home_audio_unavailable),
+            style = MaterialTheme.typography.labelSmall
+        )
     }
 }
 
@@ -126,8 +140,13 @@ private fun AudioVisualIndicator(modifier: Modifier) {
         heights.forEachIndexed { index, fraction ->
             val x = step * (index + 0.5f)
             val halfHeight = size.height * fraction / 2f
-            drawLine(color, Offset(x, center.y - halfHeight), Offset(x, center.y + halfHeight),
-                strokeWidth = 3.dp.toPx(), cap = StrokeCap.Round)
+            drawLine(
+                color,
+                Offset(x, center.y - halfHeight),
+                Offset(x, center.y + halfHeight),
+                strokeWidth = 3.dp.toPx(),
+                cap = StrokeCap.Round
+            )
         }
     }
 }
@@ -139,7 +158,9 @@ private fun readAudioDuration(file: File): Long? {
         try {
             retriever.setDataSource(file.absolutePath)
             retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
-        } finally { retriever.release() }
+        } finally {
+            retriever.release()
+        }
     }.getOrNull()
 }
 
@@ -153,10 +174,20 @@ private object HomeAudioPlayer {
 
     fun toggle(name: String, file: File) {
         if (owner == name) {
-            if (prepared) runCatching {
-                if (playing.value == name) { player?.pause(); playing.value = null }
-                else { player?.start(); playing.value = name }
-            }.onFailure { failed.value = name; stop(name) }
+            if (prepared) {
+                runCatching {
+                    if (playing.value == name) {
+                        player?.pause()
+                        playing.value = null
+                    } else {
+                        player?.start()
+                        playing.value = name
+                    }
+                }.onFailure {
+                    failed.value = name
+                    stop(name)
+                }
+            }
             return
         }
         release()
@@ -165,19 +196,35 @@ private object HomeAudioPlayer {
         val candidate = MediaPlayer()
         player = candidate
         candidate.setOnPreparedListener {
-            if (owner == name) runCatching {
-                prepared = true; it.start(); playing.value = name
-            }.onFailure { failed.value = name; stop(name) }
+            if (owner == name) {
+                runCatching {
+                    prepared = true
+                    it.start()
+                    playing.value = name
+                }.onFailure {
+                    failed.value = name
+                    stop(name)
+                }
+            }
         }
         candidate.setOnCompletionListener { stop(name) }
-        candidate.setOnErrorListener { _, _, _ -> failed.value = name; stop(name); true }
+        candidate.setOnErrorListener { _, _, _ ->
+            failed.value = name
+            stop(name)
+            true
+        }
         runCatching {
             candidate.setDataSource(file.absolutePath)
             candidate.prepareAsync()
-        }.onFailure { failed.value = name; stop(name) }
+        }.onFailure {
+            failed.value = name
+            stop(name)
+        }
     }
 
-    fun stop(name: String) { if (owner == name) release() }
+    fun stop(name: String) {
+        if (owner == name) release()
+    }
 
     private fun release() {
         player?.release()

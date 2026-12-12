@@ -22,8 +22,8 @@ android {
         applicationId = "fr.mswgillian.simplenoteskeep"
         minSdk = 24
         targetSdk = 36
-        versionCode = 71  // Folder drag and drawer lock
-        versionName = "0.1.10"
+        versionCode = 76  // Restore the latest features and show uncategorized notes on home.
+        versionName = "0.1.15"
 
         // APK-Size: nur tatsächlich gepflegte Locales ausliefern. AndroidX/Material/
         // Compose schleppen sonst ~70+ Sprachvarianten in resources.arsc mit. Geräte
@@ -261,6 +261,7 @@ dependencies {
     // 🆕 Bild-Attachments: EXIF-Orientation lesen, Coil für Markdown-Preview-Rendering
     implementation(libs.androidx.exifinterface)
     implementation(libs.coil.compose)
+    implementation("com.caverock:androidsvg:1.4")
 
     // Testing (bleiben so)
     testImplementation(libs.junit)

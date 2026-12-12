@@ -21,6 +21,7 @@ object NoteShareHelper {
         hasAudio -> "audio/*"
         else -> "image/*"
     }
+
     /**
      * Formats note content as plain text for sharing/calendar description.
      *

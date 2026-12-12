@@ -28,17 +28,19 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Folder
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.SelectAll
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Archive
+import androidx.compose.material.icons.outlined.CloudDone
+import androidx.compose.material.icons.outlined.CloudSync
 import androidx.compose.material.icons.outlined.Palette
-import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material.icons.outlined.SyncDisabled
-import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Unarchive
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -53,6 +55,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -73,46 +76,48 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import dev.dettmer.simplenotes.R
 import dev.dettmer.simplenotes.models.Folder
+import dev.dettmer.simplenotes.models.NewNoteAction
 import dev.dettmer.simplenotes.models.Note
 import dev.dettmer.simplenotes.models.NoteFilter
-import dev.dettmer.simplenotes.models.NewNoteAction
 import dev.dettmer.simplenotes.models.SortDirection
 import dev.dettmer.simplenotes.models.SortOption
-import androidx.compose.material.icons.outlined.CloudDone
-import androidx.compose.material.icons.outlined.CloudSync
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.withStyle
+import dev.dettmer.simplenotes.models.childrenOf
 import dev.dettmer.simplenotes.sync.SyncStateManager
 import dev.dettmer.simplenotes.ui.main.components.CreateFolderDialog
 import dev.dettmer.simplenotes.ui.main.components.DeleteSelectionDialog
 import dev.dettmer.simplenotes.ui.main.components.EmptyState
 import dev.dettmer.simplenotes.ui.main.components.ExcludeFolderSyncSheet
 import dev.dettmer.simplenotes.ui.main.components.FilterChipRow
-import dev.dettmer.simplenotes.ui.main.components.HomeFolderActions
-import dev.dettmer.simplenotes.ui.main.components.SunnyHomeControls
-import dev.dettmer.simplenotes.ui.main.components.FolderNavigation
-import dev.dettmer.simplenotes.ui.main.components.FolderDestinations
 import dev.dettmer.simplenotes.ui.main.components.FolderAppearanceSheet
 import dev.dettmer.simplenotes.ui.main.components.FolderBreadcrumb
-import dev.dettmer.simplenotes.models.childrenOf
-import dev.dettmer.simplenotes.ui.theme.LocalHomeAccent
+import dev.dettmer.simplenotes.ui.main.components.FolderDestinations
+import dev.dettmer.simplenotes.ui.main.components.FolderNavigation
+import dev.dettmer.simplenotes.ui.main.components.HomeFolderActions
+import dev.dettmer.simplenotes.ui.main.components.HomeViewHeading
 import dev.dettmer.simplenotes.ui.main.components.MoveToFolderSheet
 import dev.dettmer.simplenotes.ui.main.components.NoteColorPickerSheet
 import dev.dettmer.simplenotes.ui.main.components.NoteTypeFAB
 import dev.dettmer.simplenotes.ui.main.components.NotesList
 import dev.dettmer.simplenotes.ui.main.components.NotesStaggeredGrid
+import dev.dettmer.simplenotes.ui.main.components.SECTION_NOTES
+import dev.dettmer.simplenotes.ui.main.components.SECTION_PINNED
 import dev.dettmer.simplenotes.ui.main.components.RenameFolderDialog
+import dev.dettmer.simplenotes.ui.main.components.SearchFolderScope
 import dev.dettmer.simplenotes.ui.main.components.SortDialog
+import dev.dettmer.simplenotes.ui.main.components.SunnyHomeControls
 import dev.dettmer.simplenotes.ui.main.components.SyncProgressBanner
 import dev.dettmer.simplenotes.ui.main.components.SyncStatusLegendDialog
+import dev.dettmer.simplenotes.ui.theme.LocalHomeAccent
 import dev.dettmer.simplenotes.ui.theme.NotePreviewLength
 import dev.dettmer.simplenotes.utils.ActivityLog
 import kotlinx.coroutines.launch
@@ -189,6 +194,7 @@ private fun MainScreenContent(
 
     // 🆕 v2.7.0 (Folders): folder state
     val currentFolder by viewModel.currentFolder.collectAsState()
+    val favoritesOnly by viewModel.favoritesOnly.collectAsState()
     val folders by viewModel.folders.collectAsState()
     val folderNoteCounts by viewModel.folderNoteCounts.collectAsState()
     val localOnlyFolderNames by viewModel.localOnlyFolderNames.collectAsState() // 🆕 v2.8.0 (Local-Only Folders)
@@ -207,7 +213,7 @@ private fun MainScreenContent(
     val displayMode by viewModel.displayMode.collectAsState()
     val folderDrawer by viewModel.folderDrawer.collectAsState()
     var showAllNotes by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(folderDrawer) { showAllNotes = false; viewModel.goToRoot() }
+    LaunchedEffect(folderDrawer) { showAllNotes = false }
     // 🆕 v2.1.0 (F46): Grid column control
     val gridAdaptiveScaling by viewModel.gridAdaptiveScaling.collectAsState()
     val gridManualColumns by viewModel.gridManualColumns.collectAsState()
@@ -245,6 +251,7 @@ private fun MainScreenContent(
     var showSortDialog by remember { mutableStateOf(false) }
     // 🆕 v1.9.0 (F11): Filter row visibility toggle (default: hidden)
     var showFilterRow by remember { mutableStateOf(false) }
+    var showAdvancedFilters by remember { mutableStateOf(false) }
     val sortOption by viewModel.sortOption.collectAsState()
     val sortDirection by viewModel.sortDirection.collectAsState()
     // 🆕 v1.9.0 (F06): Note filter state
@@ -258,6 +265,11 @@ private fun MainScreenContent(
     val availableColors by viewModel.availableColors.collectAsState()
     val showArchived by viewModel.showArchived.collectAsState() // 🆕 v2.11.0 (Archive)
     val focusManager = LocalFocusManager.current
+    BackHandler(enabled = showFilterRow && !isSelectionMode) {
+        showFilterRow = false
+        viewModel.setSearchQuery("")
+        focusManager.clearFocus()
+    }
 
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -279,8 +291,10 @@ private fun MainScreenContent(
 
     val isSyncAvailable = isServerConfigured
     val canSync = isSyncAvailable && !isSyncing
-    val syncClean = canSync && syncState != SyncStateManager.SyncState.ERROR &&
-        viewModel.getLastSuccessfulSyncTimestamp() > 0L && allNotes.none {
+    val syncClean = canSync &&
+        syncState != SyncStateManager.SyncState.ERROR &&
+        viewModel.getLastSuccessfulSyncTimestamp() > 0L &&
+        allNotes.none {
             it.syncStatus == dev.dettmer.simplenotes.models.SyncStatus.PENDING ||
                 it.syncStatus == dev.dettmer.simplenotes.models.SyncStatus.CONFLICT
         }
@@ -308,15 +322,33 @@ private fun MainScreenContent(
     // 🆕 v1.11.0: Äußere Box — ermöglicht NoteTypeFAB als Fullscreen-Overlay über dem Scaffold
     val folderActions = HomeFolderActions(
         select = { name ->
+            viewModel.clearSelection()
             showAllNotes = name == null
             if (name == null) viewModel.goToRoot() else viewModel.enterFolder(name)
         },
-        add = { createFolderParent = null; showCreateFolderDialog = true },
-        rename = { folderToRename = it; showRenameDialog = true },
+        add = {
+            createFolderParent = null
+            showCreateFolderDialog = true
+        },
+        rename = {
+            folderToRename = it
+            showRenameDialog = true
+        },
         delete = { folderToDelete = it },
         customize = { folderToCustomize = it },
         move = viewModel::moveFolder,
-        addChild = { createFolderParent = it; showCreateFolderDialog = true }
+        addChild = {
+            createFolderParent = it
+            showCreateFolderDialog = true
+        },
+        favorites = {
+            showAllNotes = false
+            viewModel.clearSelection()
+            viewModel.showFavorites()
+        },
+        isFavorites = favoritesOnly,
+        setView = viewModel::setFolderDisplayMode,
+        viewFor = viewModel::displayModeFor
     )
     BackHandler(enabled = !folderDrawer && !isSelectionMode && showAllNotes) { showAllNotes = false }
     FolderNavigation(folderDrawer, folders, currentFolder, folderActions) { openFolders ->
@@ -335,7 +367,10 @@ private fun MainScreenContent(
                         SelectionTopBar(
                             selectedNoteCount = selectedNotes.size,
                             selectedFolderCount = selectedFolders.size,
-                            totalCount = notes.count { currentFolder == null || it.folderName == currentFolder },
+                            totalCount = notes.count {
+                                (currentFolder == null || it.folderName == currentFolder) &&
+                                    (!favoritesOnly || showArchived || it.isPinned == true)
+                            },
                             allSelectedPinned = notes.filter { it.id in selectedNotes }.all { it.isPinned == true },
                             isSelectedFolderLocalOnly = selectedAllLocalOnly,
                             isArchiveView = showArchived, // 🆕 v2.11.0 (Archive)
@@ -370,26 +405,36 @@ private fun MainScreenContent(
                         enter = slideInVertically() + fadeIn(),
                         exit = slideOutVertically() + fadeOut()
                     ) {
-                            MainTopBar(
-                                syncEnabled = canSync,
-                                syncClean = syncClean,
-                                showSyncLegend = isSyncAvailable,
-                                onSyncLegendClick = { showSyncLegend = true },
-                                // 🆕 v1.9.0 (F11): Sort button replaced by filter row toggle
-                                showFilterRow = showFilterRow,
-                                onFilterToggle = { showFilterRow = !showFilterRow },
-                                onSyncClick = { viewModel.triggerManualSync(ActivityLog.Trigger.TOOLBAR) },
-                                onSettingsClick = onOpenSettings,
-                                foldersButton = FolderButton(
-                                    drawer = folderDrawer, title = customAppTitle,
-                                    label = currentFolder ?: if (!folderDrawer && showAllNotes) {
-                                        stringResource(R.string.home_all_notes)
-                                    } else null,
-                                    open = if (folderDrawer) openFolders else {
-                                        { showAllNotes = false; viewModel.goToRoot() }
+                        MainTopBar(
+                            syncEnabled = canSync,
+                            syncClean = syncClean,
+                            showSyncLegend = isSyncAvailable,
+                            onSyncLegendClick = { showSyncLegend = true },
+                            // 🆕 v1.9.0 (F11): Sort button replaced by filter row toggle
+                            showFilterRow = showFilterRow,
+                            onFilterToggle = {
+                                showFilterRow = !showFilterRow
+                                if (!showFilterRow) {
+                                    viewModel.setSearchQuery("")
+                                    focusManager.clearFocus()
+                                }
+                            },
+                            onSyncClick = { viewModel.triggerManualSync(ActivityLog.Trigger.TOOLBAR) },
+                            onSettingsClick = onOpenSettings,
+                            foldersButton = FolderButton(
+                                drawer = folderDrawer,
+                                title = customAppTitle,
+                                label = null,
+                                open = if (folderDrawer) {
+                                    openFolders
+                                } else {
+                                    {
+                                        showAllNotes = false
+                                        viewModel.goToRoot()
                                     }
-                                )
+                                }
                             )
+                        )
                     }
                 },
                 // FAB liegt als Fullscreen-Overlay außerhalb des Scaffolds (siehe NoteTypeFAB-Block
@@ -425,9 +470,6 @@ private fun MainScreenContent(
                                 modifier = Modifier.fillMaxWidth()
                             )
 
-                            SunnyHomeControls(
-                                query = searchQuery, onQuery = { viewModel.setSearchQuery(it) }
-                            )
                             if (currentFolder != null) {
                                 FolderBreadcrumb(folders, currentFolder, viewModel::goToParentFolder)
                             }
@@ -439,18 +481,46 @@ private fun MainScreenContent(
                                 enter = expandVertically() + fadeIn(),
                                 exit = shrinkVertically() + fadeOut()
                             ) {
-                                FilterChipRow(
-                                    currentFilter = noteFilter,
-                                    onFilterSelected = { viewModel.setNoteFilter(it) },
-                                    currentColorFilter = colorFilter, // 🆕 v2.5.0
-                                    onColorFilterSelected = { viewModel.setColorFilter(it) }, // 🆕 v2.5.0
-                                    availableColors = availableColors, // 🆕 v2.5.0
-                                    archiveActive = showArchived, // 🆕 v2.11.0 (Archive)
-                                    onArchiveToggle = { viewModel.setShowArchived(!showArchived) }, // 🆕 v2.11.0 (Archive)
-                                    searchQuery = searchQuery,
-                                    onSearchQueryChanged = { viewModel.setSearchQuery(it) },
-                                    onSortClick = { showSortDialog = true },
-                                    modifier = Modifier.fillMaxWidth()
+                                Column {
+                                    SunnyHomeControls(query = searchQuery, onQuery = viewModel::setSearchQuery)
+                                    SearchFolderScope(
+                                        folders,
+                                        currentFolder,
+                                        favoritesOnly,
+                                        folderActions,
+                                        onSort = { showSortDialog = true },
+                                        onFilters = { showAdvancedFilters = !showAdvancedFilters }
+                                    )
+                                    if (showAdvancedFilters) {
+                                        FilterChipRow(
+                                            currentFilter = noteFilter,
+                                            onFilterSelected = { viewModel.setNoteFilter(it) },
+                                            currentColorFilter = colorFilter, // 🆕 v2.5.0
+                                            onColorFilterSelected = { viewModel.setColorFilter(it) }, // 🆕 v2.5.0
+                                            availableColors = availableColors, // 🆕 v2.5.0
+                                            archiveActive = showArchived, // 🆕 v2.11.0 (Archive)
+                                            onArchiveToggle = { viewModel.setShowArchived(!showArchived) }, // 🆕 v2.11.0 (Archive)
+                                            searchQuery = searchQuery,
+                                            onSearchQueryChanged = { viewModel.setSearchQuery(it) },
+                                            onSortClick = { showSortDialog = true },
+                                            modifier = Modifier.fillMaxWidth(), showSearchField = false
+                                        )
+                                    }
+                                }
+                            }
+
+                            if (folderDrawer || currentFolder != null || showAllNotes || favoritesOnly) {
+                                HomeViewHeading(
+                                    title = if (showArchived) {
+                                        stringResource(R.string.filter_archive)
+                                    } else if (favoritesOnly) {
+                                        stringResource(R.string.home_favorites)
+                                    } else {
+                                        currentFolder ?: stringResource(R.string.home_all_notes)
+                                    },
+                                    favorites = favoritesOnly && !showArchived,
+                                    mode = displayMode,
+                                    toggle = viewModel::toggleDisplayMode
                                 )
                             }
 
@@ -482,24 +552,31 @@ private fun MainScreenContent(
                                 if (folderKey == currentFolder) collapsedSections else viewModel.collapsedSectionsFor(folderKey)
                             }
                             AnimatedContent(
-                                targetState = currentFolder,
-                                transitionSpec = { folderNavTransition(forward = targetState != null) },
+                                targetState = currentFolder to favoritesOnly,
+                                transitionSpec = { folderNavTransition(forward = targetState.first != null) },
                                 label = "folderNav",
                                 modifier = Modifier.weight(1f)
-                            ) { folderKey ->
-                                val folderHome = !folderDrawer && folderKey == null && !showAllNotes
+                            ) { destination ->
+                                val (folderKey, paneFavorites) = destination
+                                val folderHome = !folderDrawer && folderKey == null && !showAllNotes && !paneFavorites
                                 if (folderHome && !searchActive && !showArchived) {
                                     FolderDestinations(folders.childrenOf(null), null, folderActions)
                                 } else {
                                     NotesPane(
                                         folderKey = folderKey,
                                         folders = folders,
-                                        isActive = folderKey == currentFolder,
+                                        isActive = folderKey == currentFolder && paneFavorites == favoritesOnly,
                                         notes = notes,
                                         sortOption = sortOption,
                                         sortDirection = sortDirection,
                                         sortAndPin = sortAndPinForFolder,
-                                        displayMode = displayMode,
+                                        displayMode = if (folderKey == currentFolder && paneFavorites == favoritesOnly) {
+                                            displayMode
+                                        } else {
+                                            viewModel.displayModeFor(folderKey, paneFavorites)
+                                        },
+                                        favoritesOnly = paneFavorites,
+                                        onShowAllNotes = { folderActions.select(null) },
                                         folderNoteCounts = folderNoteCounts,
                                         isServerConfigured = isServerConfigured,
                                         selectedNotes = selectedNotes,
@@ -662,7 +739,10 @@ private fun MainScreenContent(
                             showRenameDialog = false
                             folderToRename = null
                         },
-                        onDismiss = { showRenameDialog = false; folderToRename = null }
+                        onDismiss = {
+                            showRenameDialog = false
+                            folderToRename = null
+                        }
                     )
                 } else {
                     showRenameDialog = false
@@ -701,8 +781,14 @@ private fun MainScreenContent(
                 NoteTypeFAB(
                     showCreateFolder = true,
                     createFolderLabel = if (currentFolder != null) R.string.folder_create_child else R.string.fab_create_folder,
-                    onCreateNote = { action -> onCreateNote(action, currentFolder) },
-                    onCreateFolder = { createFolderParent = currentFolder; showCreateFolderDialog = true }
+                    onCreateNote = { action ->
+                        if (favoritesOnly) folderActions.select(null)
+                        onCreateNote(action, currentFolder)
+                    },
+                    onCreateFolder = {
+                        createFolderParent = currentFolder
+                        showCreateFolderDialog = true
+                    }
                 )
             }
         } // end outer Box
@@ -725,8 +811,10 @@ private fun MainTopBar(
     TopAppBar(
         navigationIcon = {
             IconButton(onClick = foldersButton.open) {
-                Icon(if (foldersButton.drawer) Icons.Default.Menu else Icons.Default.Folder,
-                    stringResource(R.string.home_open_folders))
+                Icon(
+                    if (foldersButton.drawer) Icons.Default.Menu else Icons.Default.Folder,
+                    stringResource(R.string.home_open_folders)
+                )
             }
         },
         title = {
@@ -778,15 +866,17 @@ private fun TopBarActions(
 ) {
     IconButton(onClick = onFilterToggle) {
         Icon(
-            imageVector = Icons.Outlined.Tune,
-            contentDescription = stringResource(R.string.toggle_filter_row),
+            imageVector = Icons.Outlined.Search,
+            contentDescription = stringResource(R.string.home_search_toggle),
             tint = if (showFilterRow) MaterialTheme.colorScheme.onPrimaryContainer else LocalContentColor.current
         )
     }
     IconButton(onClick = { if (syncEnabled) onSyncClick() else onSyncLegendClick() }, enabled = showSyncLegend) {
-        Icon(imageVector = if (syncClean) Icons.Outlined.CloudDone else Icons.Outlined.CloudSync,
+        Icon(
+            imageVector = if (syncClean) Icons.Outlined.CloudDone else Icons.Outlined.CloudSync,
             contentDescription = stringResource(R.string.action_sync),
-            tint = if (syncClean) dev.dettmer.simplenotes.ui.theme.SunnyColors.SyncGreen else LocalContentColor.current)
+            tint = if (syncClean) dev.dettmer.simplenotes.ui.theme.SunnyColors.SyncGreen else LocalContentColor.current
+        )
     }
     IconButton(onClick = onSettingsClick) {
         Icon(imageVector = Icons.Default.Settings, contentDescription = stringResource(R.string.action_settings))
@@ -900,6 +990,8 @@ private fun NotesPane(
     sortDirection: SortDirection, // 🔧 s.o.
     sortAndPin: (List<Note>, String?) -> List<Note>, // 🔧 sortiert+pinnt anhand des EIGENEN folderKey
     displayMode: String,
+    favoritesOnly: Boolean,
+    onShowAllNotes: () -> Unit,
     folderNoteCounts: Map<String, Int>,
     isServerConfigured: Boolean,
     selectedNotes: Set<String>,
@@ -947,11 +1039,18 @@ private fun NotesPane(
     // verschweigt jeden Treffer in einem Ordner, ohne das irgendwo anzuzeigen.
     // ponytail: sortiert den (kleinen) Ordner-Ausschnitt synchron auf dem Main-Thread — Wechsel auf
     // Dispatchers.Default nur nötig, falls ein einzelner Ordner je Tausende Notizen enthält.
-    val paneNotes = remember(notes, folderKey, showArchived, searchActive, sortOption, sortDirection) {
+    val paneNotes = remember(notes, folderKey, favoritesOnly, showArchived, searchActive, sortOption, sortDirection) {
         val filtered =
-            if (folderKey == null || showArchived) notes else notes.filter { it.folderName == folderKey }
+            if (favoritesOnly && !showArchived) {
+                notes.filter { it.isPinned == true || it.folderName == null }
+            } else if (folderKey == null || showArchived) {
+                notes
+            } else {
+                notes.filter { it.folderName == folderKey }
+            }
         sortAndPin(filtered, folderKey)
     }
+    val paneSectionOrder = if (favoritesOnly && !showArchived) listOf(SECTION_PINNED, SECTION_NOTES) else sectionOrder
     // 🔧 Fix Flash aufgeklappter Sections: aktive Pane liest reaktiv (Live-Toggle), die
     // verschwindende Pane hält ihren eigenen gespeicherten Zustand fest, unabhängig vom Ordner,
     // der die reaktive StateFlow während der Animation bereits überschrieben hat.
@@ -1012,6 +1111,15 @@ private fun NotesPane(
 
     if (paneNotes.isEmpty() && foldersForPane.isEmpty()) {
         when {
+            favoritesOnly && !showArchived && !searchActive -> Column(Modifier.fillMaxSize()) {
+                TextButton(onClick = onShowAllNotes, modifier = Modifier.fillMaxWidth()) {
+                    Text(stringResource(R.string.home_all_notes))
+                }
+                EmptyState(
+                    title = stringResource(R.string.home_favorites),
+                    message = stringResource(R.string.home_favorites_empty)
+                )
+            }
             // 🆕 v2.16.0 (#141): „Erste Notiz anlegen“ ist bei einer ergebnislosen Suche die falsche
             // Auskunft — es gibt Notizen, sie passen nur nicht. Der Text sagt außerdem, dass die
             // Suche wirklich überall war, sonst sucht der Nutzer weiter in anderen Ordnern.
@@ -1059,9 +1167,10 @@ private fun NotesPane(
             onFolderClick = { if (isSelectionMode) onFolderSelectionToggle(it) else onEnterFolder(it) },
             onFolderLongPress = onFolderLongPress,
             onFolderSelectionToggle = onFolderSelectionToggle,
-            collapsedSections = paneCollapsedSections,
+            collapsedSections = if (favoritesOnly) paneCollapsedSections - "pinned" else paneCollapsedSections,
+            showPinnedHeader = !favoritesOnly,
             onToggleSection = onToggleSection,
-            sectionOrder = sectionOrder,
+            sectionOrder = paneSectionOrder,
             onMoveSection = onMoveSectionScrolled
         )
     } else {
@@ -1093,9 +1202,10 @@ private fun NotesPane(
                 onStartSelection(note.id)
             },
             onNoteSelectionToggle = { note -> onToggleSelection(note.id) },
-            collapsedSections = paneCollapsedSections,
+            collapsedSections = if (favoritesOnly) paneCollapsedSections - "pinned" else paneCollapsedSections,
+            showPinnedHeader = !favoritesOnly,
             onToggleSection = onToggleSection,
-            sectionOrder = sectionOrder,
+            sectionOrder = paneSectionOrder,
             onMoveSection = onMoveSectionScrolled
         )
     }
@@ -1152,7 +1262,7 @@ private fun SelectionActions(
         }
         // Pin: nur wenn Notizen ausgewählt sind
         if (selectedNoteCount > 0) {
-            val pinIcon = if (allSelectedPinned) Icons.Filled.PushPin else Icons.Outlined.PushPin
+            val pinIcon = if (allSelectedPinned) Icons.Filled.Star else Icons.Outlined.StarBorder
             add(SelectionAction(pinIcon, pinLabel, keepPriority = 4, enabled = true, onClick = onTogglePin))
         }
         // 🆕 v2.11.0 (Archive): nur wenn Notizen ausgewählt sind. LOW keepPriority (0) →

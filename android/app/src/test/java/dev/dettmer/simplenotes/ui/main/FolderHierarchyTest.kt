@@ -9,8 +9,10 @@ import org.junit.Test
 
 class FolderHierarchyTest {
     private val folders = listOf(
-        Folder("Root", order = 1), Folder("First", order = 0),
-        Folder("Child", parentName = "Root"), Folder("Grandchild", parentName = "Child"),
+        Folder("Root", order = 1),
+        Folder("First", order = 0),
+        Folder("Child", parentName = "Root"),
+        Folder("Grandchild", parentName = "Child"),
         Folder("Orphan", parentName = "Missing")
     )
 
@@ -25,8 +27,10 @@ class FolderHierarchyTest {
     }
 
     @Test fun `tree follows sibling order and displays each folder once even in corrupt cycles`() {
-        assertEquals(listOf("First" to 0, "Root" to 0, "Child" to 1, "Grandchild" to 2, "Orphan" to 0),
-            folders.folderTree().map { it.first.name to it.second })
+        assertEquals(
+            listOf("First" to 0, "Root" to 0, "Child" to 1, "Grandchild" to 2, "Orphan" to 0),
+            folders.folderTree().map { it.first.name to it.second }
+        )
         val corrupt = listOf(Folder("A", parentName = "B"), Folder("B", parentName = "A"))
         assertEquals(setOf("A", "B"), corrupt.subtreeNames(setOf("A")))
         assertEquals(2, corrupt.folderTree().size)

@@ -24,6 +24,7 @@ class FolderStoreTest {
         store.addFolder("Child", parentName = "New parent")
         assertEquals("New parent", store.loadFolders().first { it.name == "Child" }.parentName)
     }
+
     @Test fun `hierarchy style and order survive reload rename and undo`() = runBlocking {
         store.addFolder("Work")
         store.addFolder("Personal")
@@ -69,6 +70,7 @@ class FolderStoreTest {
         store.moveFolder("Root", 1)
         assertEquals(before, store.loadMeta())
     }
+
     private lateinit var tmpDir: File
     private lateinit var store: FolderStore
     private lateinit var prefs: SharedPreferences

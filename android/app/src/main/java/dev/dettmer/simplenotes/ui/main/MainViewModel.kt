@@ -8,13 +8,13 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import dev.dettmer.simplenotes.R
 import dev.dettmer.simplenotes.models.Folder
-import dev.dettmer.simplenotes.models.subtreeNames
 import dev.dettmer.simplenotes.models.Note
 import dev.dettmer.simplenotes.models.NoteFilter
 import dev.dettmer.simplenotes.models.NoteType
 import dev.dettmer.simplenotes.models.SortDirection
 import dev.dettmer.simplenotes.models.SortOption
 import dev.dettmer.simplenotes.models.SyncStatus
+import dev.dettmer.simplenotes.models.subtreeNames
 import dev.dettmer.simplenotes.storage.NotesStorage
 import dev.dettmer.simplenotes.sync.PendingServerDeletions
 import dev.dettmer.simplenotes.sync.SyncPhase
@@ -111,6 +111,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     // 🆕 v2.7.0 (Folders): aktuell geöffneter Ordner (null = Root-Ansicht)
     private val _currentFolder = MutableStateFlow<String?>(null)
     val currentFolder: StateFlow<String?> = _currentFolder.asStateFlow()
+    private val _favoritesOnly = MutableStateFlow(true)
+    val favoritesOnly: StateFlow<Boolean> = _favoritesOnly.asStateFlow()
 
     // 🆕 v2.7.0 (Folders): bekannte Ordner (aus FolderStore)
     private val _folders = MutableStateFlow<List<Folder>>(emptyList())
@@ -162,9 +164,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     // 🎨 v1.7.0: Display Mode State
     // ═══════════════════════════════════════════════════════════════════════
 
-    private val _displayMode = MutableStateFlow(
-        prefs.getString(Constants.KEY_DISPLAY_MODE, Constants.DEFAULT_DISPLAY_MODE) ?: Constants.DEFAULT_DISPLAY_MODE
-    )
+    private val folderDisplay = FolderDisplayPreferences(prefs)
+    private val _displayMode = MutableStateFlow(folderDisplay.get(null, true))
     val displayMode: StateFlow<String> = _displayMode.asStateFlow()
 
     /**
@@ -176,11 +177,26 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun refreshDisplayMode() {
         _folderDrawer.value = ThemePreferences.getFolderDrawer(prefs)
-        val newValue =
-            prefs.getString(Constants.KEY_DISPLAY_MODE, Constants.DEFAULT_DISPLAY_MODE)
-                ?: Constants.DEFAULT_DISPLAY_MODE
+        val newValue = folderDisplay.get(_currentFolder.value, _favoritesOnly.value)
         _displayMode.value = newValue
         Logger.d(TAG, "🔄 refreshDisplayMode: displayMode=${_displayMode.value} → $newValue")
+    }
+
+    fun displayModeFor(folder: String?, favorites: Boolean = false): String = folderDisplay.get(folder, favorites)
+
+    fun setFolderDisplayMode(folder: String?, favorites: Boolean, mode: String) {
+        folderDisplay.set(folder, favorites, mode)
+        if (folder == _currentFolder.value && favorites == _favoritesOnly.value) _displayMode.value = mode
+    }
+
+    fun toggleDisplayMode() {
+        setFolderDisplayMode(_currentFolder.value, _favoritesOnly.value, if (_displayMode.value == "grid") "list" else "grid")
+    }
+
+    fun showFavorites() {
+        goToRoot()
+        _favoritesOnly.value = true
+        _displayMode.value = folderDisplay.get(null, true)
     }
 
     // ═══════════════════════════════════════════════════════════════════════
@@ -680,7 +696,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     /** 🆕 v2.7.0 (Folders): Notizen der aktuell sichtbaren Ordner-Ansicht (sortiert/gefiltert). */
     private fun notesInCurrentFolder(): List<Note> =
-        if (_showArchived.value || _currentFolder.value == null) {
+        if (_favoritesOnly.value && !_showArchived.value) {
+            sortedNotesUnfoldered.value.filter { it.isPinned == true }
+        } else if (_showArchived.value || _currentFolder.value == null) {
             // 🆕 v2.11.0 (Archive) / 🆕 v2.16.0 (#141, Suche): flache Liste über alle Ordner
             sortedNotesUnfoldered.value
         } else {
@@ -1713,6 +1731,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     }
                 }
                 folderStore.rename(oldName, trimmed)
+                folderDisplay.rename(oldName, trimmed)
             }
             _localOnlyFolderNames.value = folderStore.getLocalOnlyFolderNames()
             _folders.value = folderStore.loadFolders()
@@ -1720,6 +1739,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 _currentFolder.value = trimmed
                 loadSortFor(trimmed)
                 loadCollapsedFor(trimmed)
+                _displayMode.value = folderDisplay.get(trimmed)
             }
             clearSelection()
             loadNotes(forceReload = true)
@@ -1825,8 +1845,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             stillPending.forEach { finalizeDeletion(it) }
 
             // Leere Ordner-Verzeichnisse vom Server löschen.
-            if (folderNames.isNotEmpty() && hasServerConfig() && !isOfflineMode.value &&
-                !prefs.getBoolean(Constants.KEY_DRIVE_SYNC_ENABLED, false)) {
+            if (folderNames.isNotEmpty() &&
+                hasServerConfig() &&
+                !isOfflineMode.value &&
+                !prefs.getBoolean(Constants.KEY_DRIVE_SYNC_ENABLED, false)
+            ) {
                 val service = WebDavSyncService(getApplication())
                 folderNames.filter { it !in localOnlyDeleted }.forEach { folderName ->
                     try {
@@ -1873,7 +1896,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun enterFolder(name: String) {
+        _showArchived.value = false
+        _favoritesOnly.value = false
         _currentFolder.value = name
+        _displayMode.value = folderDisplay.get(name)
         loadSortFor(name)
         loadCollapsedFor(name)
     }
@@ -1900,7 +1926,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun goToRoot() {
+        _showArchived.value = false
+        _favoritesOnly.value = false
         _currentFolder.value = null
+        _displayMode.value = folderDisplay.get(null)
         loadSortFor(null)
         loadCollapsedFor(null)
     }
@@ -1947,8 +1976,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             withContext(ioDispatcher) {
                 folderStore.deleteFolder(name)
                 val stillHasNotes = _notes.value.any { it.folderName == name }
-                if (!stillHasNotes && hasServerConfig() && !isOfflineMode.value &&
-                    !prefs.getBoolean(Constants.KEY_DRIVE_SYNC_ENABLED, false)) {
+                if (!stillHasNotes &&
+                    hasServerConfig() &&
+                    !isOfflineMode.value &&
+                    !prefs.getBoolean(Constants.KEY_DRIVE_SYNC_ENABLED, false)
+                ) {
                     try {
                         val service = WebDavSyncService(getApplication())
                         service.deleteServerFolderIfEmpty(name)

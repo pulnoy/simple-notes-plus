@@ -119,15 +119,21 @@ class DriveSyncEngine(private val context: Context) {
     private suspend fun clearSyncedBadges(state: DriveLocalState) {
         storage.loadAllNotes(forceReload = true).forEach { note ->
             val syncedHash = state.hashes[note.id]
-            if (syncedHash != null && syncedHash == DriveMergePlanner.noteHash(note) &&
+            if (syncedHash != null &&
+                syncedHash == DriveMergePlanner.noteHash(note) &&
                 note.syncStatus != SyncStatus.SYNCED
-            ) storage.saveNote(note.copy(syncStatus = SyncStatus.SYNCED))
+            ) {
+                storage.saveNote(note.copy(syncStatus = SyncStatus.SYNCED))
+            }
         }
     }
 
     private fun readState(file: File): DriveLocalState = try {
-        if (!file.exists()) DriveLocalState()
-        else gson.fromJson(file.readText(), DriveLocalState::class.java) ?: DriveLocalState()
+        if (!file.exists()) {
+            DriveLocalState()
+        } else {
+            gson.fromJson(file.readText(), DriveLocalState::class.java) ?: DriveLocalState()
+        }
     } catch (_: Exception) {
         DriveLocalState()
     }

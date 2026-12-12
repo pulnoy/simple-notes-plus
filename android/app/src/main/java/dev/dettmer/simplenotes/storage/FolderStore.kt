@@ -84,8 +84,12 @@ class FolderStore(private val context: Context) {
             if (idx >= 0) {
                 val existing = current[idx]
                 if (!existing.deleted && existing.name == trimmed) return@withLock
-                current[idx] = existing.copy(name = trimmed, deleted = false, updatedAt = now(),
-                    parentName = if (existing.deleted) parent else existing.parentName)
+                current[idx] = existing.copy(
+                    name = trimmed,
+                    deleted = false,
+                    updatedAt = now(),
+                    parentName = if (existing.deleted) parent else existing.parentName
+                )
             } else {
                 val lastOrder = current.filter { !it.deleted && it.parentName == parent }.mapNotNull { it.order }.maxOrNull()
                 current.add(FolderMeta(name = trimmed, updatedAt = now(), parentName = parent, order = lastOrder?.plus(1)))

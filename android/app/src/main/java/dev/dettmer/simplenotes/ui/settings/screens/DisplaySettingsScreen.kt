@@ -567,12 +567,18 @@ private fun ColorThemeSelector(currentTheme: ColorTheme, onThemeSelected: (Color
                     modifier = Modifier
                         .size(24.dp)
                         .clip(CircleShape)
-                        .background(if (theme == ColorTheme.DYNAMIC && !dynamicUnavailable) {
-                            dev.dettmer.simplenotes.ui.theme.ColorPalettes.getColorScheme(
-                                theme, MaterialTheme.colorScheme.surface.luminance() < DARK_SURFACE_THRESHOLD, false,
-                                androidx.compose.ui.platform.LocalContext.current
-                            ).primary
-                        } else theme.previewColor)
+                        .background(
+                            if (theme == ColorTheme.DYNAMIC && !dynamicUnavailable) {
+                                dev.dettmer.simplenotes.ui.theme.ColorPalettes.getColorScheme(
+                                    theme,
+                                    MaterialTheme.colorScheme.surface.luminance() < DARK_SURFACE_THRESHOLD,
+                                    false,
+                                    androidx.compose.ui.platform.LocalContext.current
+                                ).primary
+                            } else {
+                                theme.previewColor
+                            }
+                        )
                 )
             }
         }

@@ -119,8 +119,6 @@ internal class NoteUploader(
 
         // 🆕 v2.16.0: Stand des Servers holen, BEVOR irgendetwas geschrieben wird — sonst
         // gewinnt, wer als Zweiter synct, und der Download sieht den Konflikt nie.
-        val serverSnapshot = fetchServerSnapshot(webdav, serverUrl, pendingNotes)
-
         // 🆕 v2.7.0 (Folders): benötigte Subdirectories einmalig anlegen (vor parallelem Upload).
         // WebDavClient.createDirectory toleriert 405 (existiert) und macht list()-Fallback bei 404.
         val foldersToCreate = pendingNotes.mapNotNull { it.folderName }.distinct()
@@ -132,6 +130,10 @@ internal class NoteUploader(
                 Logger.w(TAG, "⚠️ createDirectory for folder '$folder' failed: ${e.message}")
             }
         }
+
+        // List after creating destination folders: an empty new folder is a known
+        // missing resource, so the ETag of the previous path must not guard its PUT.
+        val serverSnapshot = fetchServerSnapshot(webdav, serverUrl, pendingNotes)
 
         Logger.d(TAG, "🚀 Starting parallel upload: $totalToUpload notes")
 
@@ -331,7 +333,9 @@ internal class NoteUploader(
                 // wer als Zweiter synct — der blinde PUT überschreibt die fremde Fassung, bevor
                 // der Download sie überhaupt zu sehen bekommt.
                 val putEtag = try {
-                    putWithPrecondition(webdav, noteUrl, jsonBytes, cachedETag)
+                    val destinationMissing = note.folderName in serverSnapshot.listedFolders &&
+                        (note.folderName to note.id) !in serverSnapshot.etags
+                    putWithPrecondition(webdav, noteUrl, jsonBytes, if (destinationMissing) null else cachedETag)
                 } catch (e: WebDavException) {
                     // 412 heißt: auf dem Server steht eine Fassung, die diese Änderung nicht kennt.
                     // Kein Retry — der nächste Versuch bekäme dieselbe Antwort.
@@ -400,7 +404,9 @@ internal class NoteUploader(
         val currentHash = computeContentHash(note)
         val cachedHash = prefs.getString("content_hash_${note.id}", null)
 
-        if (currentHash == cachedHash && cachedETag != null) {
+        val destinationMissing = note.folderName in serverSnapshot.listedFolders &&
+            (note.folderName to note.id) !in serverSnapshot.etags
+        if (currentHash == cachedHash && cachedETag != null && !destinationMissing) {
             Logger.d(
                 TAG,
                 "   ⏭️ Skipping ${note.id} (content unchanged, hash=${currentHash.take(ETAG_PREVIEW_LENGTH)})"
@@ -430,7 +436,7 @@ internal class NoteUploader(
      *   Ein fehlgeschlagenes Listing darf niemals einen Upload blockieren.
      */
     private data class ServerSnapshot(
-        val etags: Map<String, String?> = emptyMap(),
+        val etags: Map<Pair<String?, String>, String?> = emptyMap(),
         val listedFolders: Set<String?> = emptySet()
     )
 
@@ -458,7 +464,7 @@ internal class NoteUploader(
             .toSet()
         if (foldersToCheck.isEmpty()) return ServerSnapshot()
 
-        val etags = mutableMapOf<String, String?>()
+        val etags = mutableMapOf<Pair<String?, String>, String?>()
         val listed = mutableSetOf<String?>()
         for (folder in foldersToCheck) {
             val resources = try {
@@ -470,7 +476,7 @@ internal class NoteUploader(
             listed.add(folder)
             for (resource in resources) {
                 if (resource.isDirectory || !resource.name.endsWith(".json")) continue
-                etags[resource.name.removeSuffix(".json")] = resource.etag
+                etags[folder to resource.name.removeSuffix(".json")] = resource.etag
             }
         }
         Logger.d(TAG, "🔍 Pre-upload snapshot: ${etags.size} server file(s) in ${listed.size} folder(s)")
@@ -490,7 +496,7 @@ internal class NoteUploader(
         // Ordner nicht (erfolgreich) gelistet → kein Urteil.
         if (note.folderName !in snapshot.listedFolders) return false
         // Datei serverseitig nicht vorhanden → es gibt nichts zu überschreiben.
-        val serverETag = snapshot.etags[note.id] ?: return false
+        val serverETag = snapshot.etags[note.folderName to note.id] ?: return false
         // Formattolerant: PUT-Header und PROPFIND-getetag unterscheiden sich in W/ und Quotes.
         return !etagsMatch(serverETag, cachedETag)
     }

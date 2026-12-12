@@ -5,9 +5,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -38,25 +38,40 @@ fun FolderAppearanceSheet(folder: Folder, onSave: (String?, String?) -> Unit, on
     var color by remember(folder.name) { mutableStateOf(folder.color) }
     val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(Modifier.fillMaxWidth().heightIn(max = 620.dp).verticalScroll(rememberScrollState())
-            .padding(20.dp).navigationBarsPadding(),
-            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(
+            Modifier.fillMaxWidth().heightIn(max = 620.dp).verticalScroll(rememberScrollState())
+                .padding(20.dp).navigationBarsPadding(),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
             Text(folder.name, style = MaterialTheme.typography.titleLarge)
             Text(stringResource(R.string.folder_icon_title))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 folderIcons.forEach { (key, value) ->
-                    FilterChip(selected = icon == key, onClick = { icon = key },
+                    FilterChip(
+                        selected = icon == key,
+                        onClick = { icon = key },
                         label = { Text(stringResource(value.second)) },
-                        leadingIcon = { Icon(value.first, null) })
+                        leadingIcon = { Icon(value.first, null) }
+                    )
                 }
             }
             Text(stringResource(R.string.folder_background_title))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                ColorSwatch(MaterialTheme.colorScheme.surfaceContainerHigh, color == null, true,
-                    stringResource(R.string.note_color_none), { color = null })
+                ColorSwatch(
+                    MaterialTheme.colorScheme.surfaceContainerHigh,
+                    color == null,
+                    true,
+                    stringResource(R.string.note_color_none),
+                    { color = null }
+                )
                 NoteColorPalette.slots.forEach { slot ->
-                    ColorSwatch(if (dark) slot.containerColorDark else slot.containerColor, color == slot.hex, false,
-                        stringResource(slot.labelRes()), { color = slot.hex })
+                    ColorSwatch(
+                        if (dark) slot.containerColorDark else slot.containerColor,
+                        color == slot.hex,
+                        false,
+                        stringResource(slot.labelRes()),
+                        { color = slot.hex }
+                    )
                 }
             }
             TextButton(onClick = { onSave(icon, color) }, modifier = Modifier.fillMaxWidth()) {

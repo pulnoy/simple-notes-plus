@@ -1,0 +1,3 @@
+Paste articles with their photos and illustrations into notes.
+Fix false synchronization conflicts when moving a note to a folder.
+Preserves the favorites home, compact search and per-folder grid/list views from version 0.1.11.

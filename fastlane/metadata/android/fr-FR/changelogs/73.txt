@@ -1,0 +1,3 @@
+Collage d'articles avec leurs photos et illustrations dans les notes.
+Correction du faux conflit de synchronisation lors du déplacement d'une note vers un dossier.
+Conserve les Favoris au démarrage, la recherche compacte et l'affichage grille/liste par dossier de la version 0.1.11.

@@ -30,7 +30,11 @@ fun FolderBreadcrumb(folders: List<Folder>, current: String?, onUp: () -> Unit) 
         IconButton(onClick = onUp) {
             Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.folder_go_parent))
         }
-        Text(path.asReversed().joinToString(" › "), maxLines = 1, overflow = TextOverflow.Ellipsis,
-            style = MaterialTheme.typography.labelLarge)
+        Text(
+            path.asReversed().joinToString(" › "),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            style = MaterialTheme.typography.labelLarge
+        )
     }
 }

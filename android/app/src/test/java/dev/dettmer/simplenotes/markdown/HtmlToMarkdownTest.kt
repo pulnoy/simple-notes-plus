@@ -6,6 +6,48 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class HtmlToMarkdownTest {
+    @Test fun `article paragraphs stay separated and lazy illustration wins over placeholder`() {
+        val html = """<p>First paragraph</p><p>Second paragraph</p>""" +
+            """<img src="data:image/gif;base64,AAAA" data-src="https://example.org/figure.svg">"""
+        assertEquals(listOf("https://example.org/figure.svg"), HtmlToMarkdown.imageSources(html))
+        assertEquals(
+            "First paragraph\n\nSecond paragraph\n\n![](.assets/figure.png)",
+            HtmlToMarkdown.convert(html, "", mapOf("https://example.org/figure.svg" to "figure.png"))
+        )
+    }
+
+    @Test fun `article retains linked images and captions in document order`() {
+        val html = """<p>Before</p><a href="https://example.org/wiki/File">""" +
+            """<img src="//upload.wikimedia.org/photo.jpg" alt="A [photo]"></a><p>Caption</p>""" +
+            """<img src='https://example.org/diagram.png'><p>After</p>"""
+        val sources = HtmlToMarkdown.imageSources(html)
+        assertEquals(listOf("https://upload.wikimedia.org/photo.jpg", "https://example.org/diagram.png"), sources)
+        assertTrue(HtmlToMarkdown.hasRichContent("<img src='https://example.org/a.png'>"))
+        assertTrue(HtmlToMarkdown.containsVisibleText(html))
+        assertFalse(HtmlToMarkdown.containsVisibleText("<a href='https://example.org'><img src='https://example.org/a.png'></a>"))
+        assertEquals(
+            "Before\n\n![A  photo](.assets/photo.webp)\n\nCaption\n\n![](.assets/diagram.webp)\n\nAfter",
+            HtmlToMarkdown.convert(html, "Before Caption After", sources.zip(listOf("photo.webp", "diagram.webp")).toMap())
+        )
+    }
+
+    @Test fun `relative and lazy image URLs resolve against clipboard base`() {
+        val html = """<base href="https://en.wikipedia.org/wiki/Test"><img src='/a.png?x=1&amp;y=2'>""" +
+            """<img data-src="../b.jpg"><img src=""><img src="javascript:bad">"""
+        assertEquals(listOf("https://en.wikipedia.org/a.png?x=1&y=2", "https://en.wikipedia.org/b.jpg"), HtmlToMarkdown.imageSources(html))
+    }
+
+    @Test fun `failed images retain a source link and image only clips are converted`() {
+        assertEquals(
+            "[Photo](https://example.org/a.png)",
+            HtmlToMarkdown.convert("<img src='https://example.org/a.png' alt='Photo'>", "")
+        )
+        assertEquals(
+            "![](.assets/a.webp)",
+            HtmlToMarkdown.convert("<img src='data:image/png;base64,AAAA'>", "", mapOf("data:image/png;base64,AAAA" to "a.webp"))
+        )
+    }
+
     @Test fun `anchor becomes markdown link`() =
         assertEquals(
             "[Example](https://example.com)",
