@@ -6,7 +6,6 @@ import com.google.gson.Gson
 import dev.dettmer.simplenotes.backup.BackupAsset
 import dev.dettmer.simplenotes.models.SyncStatus
 import dev.dettmer.simplenotes.storage.AssetStore
-import dev.dettmer.simplenotes.storage.FolderMeta
 import dev.dettmer.simplenotes.storage.FolderStore
 import dev.dettmer.simplenotes.storage.NotesStorage
 import dev.dettmer.simplenotes.utils.AssetReferences
@@ -57,7 +56,7 @@ class DriveSyncEngine(private val context: Context) {
             restoreAssets(snapshots, plan)
 
             val currentFolders = folders.loadMeta()
-            val mergedFolders = mergeFolders(snapshots, currentFolders, localOnlyFolders)
+            val mergedFolders = mergeDriveFolderMetadata(snapshots, currentFolders, localOnlyFolders)
             val publishedNotes = plan.versionsToPublish.mapNotNull { it.note }
             val snapshotAssets = collectAssets(publishedNotes)
             val outgoing = DriveSnapshot(
@@ -99,18 +98,6 @@ class DriveSyncEngine(private val context: Context) {
         }
     }
 
-    private fun mergeFolders(
-        snapshots: List<DriveSnapshot>,
-        currentFolders: List<FolderMeta>,
-        localOnlyFolders: Set<String>
-    ): List<FolderMeta> = (snapshots.flatMap { it.folders } + currentFolders)
-        .filter { !it.name.isNullOrBlank() }
-        .groupBy { it.name.lowercase() }
-        .map { (_, versions) ->
-            versions.firstOrNull { it.name in localOnlyFolders && it in currentFolders }
-                ?: versions.maxWith(compareBy<FolderMeta> { it.updatedAt }.thenBy { it.deleted })
-        }
-
     private fun collectAssets(notes: List<dev.dettmer.simplenotes.models.Note>): List<BackupAsset> =
         AssetReferences.extractAllReferenced(notes).map { name ->
             val file = assets.getAssetFile(name)
@@ -132,15 +119,21 @@ class DriveSyncEngine(private val context: Context) {
     private suspend fun clearSyncedBadges(state: DriveLocalState) {
         storage.loadAllNotes(forceReload = true).forEach { note ->
             val syncedHash = state.hashes[note.id]
-            if (syncedHash != null && syncedHash == DriveMergePlanner.noteHash(note) &&
+            if (syncedHash != null &&
+                syncedHash == DriveMergePlanner.noteHash(note) &&
                 note.syncStatus != SyncStatus.SYNCED
-            ) storage.saveNote(note.copy(syncStatus = SyncStatus.SYNCED))
+            ) {
+                storage.saveNote(note.copy(syncStatus = SyncStatus.SYNCED))
+            }
         }
     }
 
     private fun readState(file: File): DriveLocalState = try {
-        if (!file.exists()) DriveLocalState()
-        else gson.fromJson(file.readText(), DriveLocalState::class.java) ?: DriveLocalState()
+        if (!file.exists()) {
+            DriveLocalState()
+        } else {
+            gson.fromJson(file.readText(), DriveLocalState::class.java) ?: DriveLocalState()
+        }
     } catch (_: Exception) {
         DriveLocalState()
     }

@@ -87,7 +87,8 @@ fun SettingsMainScreen(
     val currentLanguageName = if (locales.isEmpty) {
         null // System default
     } else {
-        locales[0]?.displayLanguage?.replaceFirstChar { it.uppercase() }
+        locales[0]?.getDisplayLanguage(context.resources.configuration.locales[0])
+            ?.replaceFirstChar { it.uppercase() }
     }
     val systemDefaultText = stringResource(R.string.language_system_default)
     val languageSubtitle = currentLanguageName ?: systemDefaultText
@@ -176,10 +177,18 @@ fun SettingsMainScreen(
 
                 SettingsCard(
                     icon = Icons.Default.Cloud,
-                    title = if (driveSyncEnabled) stringResource(R.string.drive_sync_title)
-                        else stringResource(R.string.settings_server),
-                    subtitle = if (driveSyncEnabled) driveAccountEmail
-                        else if (!offlineMode && isConfigured) "$serverUrl/$syncFolderName" else null,
+                    title = if (driveSyncEnabled) {
+                        stringResource(R.string.drive_sync_title)
+                    } else {
+                        stringResource(R.string.settings_server)
+                    },
+                    subtitle = if (driveSyncEnabled) {
+                        driveAccountEmail
+                    } else if (!offlineMode && isConfigured) {
+                        "$serverUrl/$syncFolderName"
+                    } else {
+                        null
+                    },
                     statusText = when {
                         offlineMode ->
                             stringResource(R.string.settings_server_status_offline_mode)

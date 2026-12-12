@@ -3,8 +3,8 @@ package dev.dettmer.simplenotes.sync.drive
 import android.content.Context
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
-import androidx.work.ExistingWorkPolicy
 import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
@@ -24,7 +24,9 @@ class DriveSyncWorker(context: Context, params: WorkerParameters) : CoroutineWor
         val prefs = applicationContext.getSharedPreferences(Constants.PREFS_NAME, Context.MODE_PRIVATE)
         if (!prefs.getBoolean(Constants.KEY_DRIVE_SYNC_ENABLED, false) ||
             prefs.getBoolean(Constants.KEY_OFFLINE_MODE, Constants.DEFAULT_OFFLINE_MODE)
-        ) return Result.success()
+        ) {
+            return Result.success()
+        }
 
         if (!SyncStateManager.tryStartSync("drive-worker", silent = true)) return Result.retry()
         return try {
@@ -46,6 +48,7 @@ class DriveSyncWorker(context: Context, params: WorkerParameters) : CoroutineWor
 
     companion object {
         private const val MAX_RETRY_ATTEMPTS = 3
+
         fun enqueue(context: Context) {
             val constraints = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
             val work = OneTimeWorkRequestBuilder<DriveSyncWorker>()

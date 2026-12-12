@@ -102,6 +102,20 @@ class HtmlPasteInstrumentedTest {
 
     // ── Paste Tests ────────────────────────────────────────────────────────
 
+    @Test fun article_paste_copies_inline_image_to_offline_assets() {
+        val image = "data:image/png;base64," +
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aWQAAAABJRU5ErkJggg=="
+        setHtmlClip("<p>Article</p><img src='$image' alt='Illustration'><p>Caption</p>", "Article Caption")
+        contentField().performClick()
+        pasteAndAwait("![Illustration](.assets/")
+        contentField().assertTextContains("Article", substring = true)
+        contentField().assertTextContains("Caption", substring = true)
+        val content = contentField().fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.EditableText].text
+        val asset = Regex("""\.assets/([^\)]+)""").find(content)!!.groupValues[1]
+        val file = java.io.File(composeTestRule.activity.filesDir, "assets/$asset")
+        org.junit.Assert.assertTrue("Pasted image must remain available offline", file.exists() && file.length() > 0)
+    }
+
     @Test fun bold_html_pastes_as_markdown() {
         setHtmlClip(html = "<b>bold</b> text", plain = "bold text")
         contentField().performClick()

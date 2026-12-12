@@ -1,0 +1,1 @@
+Improved article paste: SVG images, illustrations between paragraphs, and clearer formatting.

@@ -55,6 +55,7 @@ fun NotesStaggeredGrid(
     showTimestamp: Boolean = true,
     showTypeIcon: Boolean = true,
     showFolderLabels: Boolean = false, // 🆕 v2.16.0 (#141): Suche zeigt Treffer aus allen Ordnern
+    showPinnedHeader: Boolean = true,
     onNoteClick: (Note) -> Unit,
     onNoteLongClick: (Note) -> Unit,
     folders: List<Folder> = emptyList(), // 🆕 v2.7.0 (Folders): List<Folder>
@@ -72,13 +73,13 @@ fun NotesStaggeredGrid(
     val pinnedNotes = remember(notes) { notes.filter { it.isPinned == true } }
     val unpinnedNotes = remember(notes) { notes.filter { it.isPinned != true } }
     // 🆕 v2.7.0 (Folders): Reihenfolge Pinned → Folders → Notes
-    val showNotesHeader = remember(notes, folders) { unpinnedNotes.isNotEmpty() && (pinnedNotes.isNotEmpty() || folders.isNotEmpty()) }
+    val showNotesHeader = unpinnedNotes.isNotEmpty()
 
     // 🆕 section reordering: a section only counts for move-up/down adjacency if its header is
     // actually rendered this frame (mirrors each section's existing visibility rule).
-    val headerVisible = remember(pinnedNotes, folders, showNotesHeader) {
+    val headerVisible = remember(pinnedNotes, folders, showNotesHeader, showPinnedHeader) {
         mapOf(
-            SECTION_PINNED to pinnedNotes.isNotEmpty(),
+            SECTION_PINNED to (showPinnedHeader && pinnedNotes.isNotEmpty()),
             SECTION_FOLDERS to folders.isNotEmpty(),
             SECTION_NOTES to showNotesHeader
         )
@@ -109,20 +110,22 @@ fun NotesStaggeredGrid(
             when (section) {
                 SECTION_PINNED -> {
                     if (pinnedNotes.isNotEmpty()) {
-                        item(
-                            key = "header_pinned",
-                            contentType = "SectionHeader",
-                            span = StaggeredGridItemSpan.FullLine
-                        ) {
-                            SectionHeaderText(
-                                text = stringResource(R.string.section_pinned),
-                                collapsed = SECTION_PINNED in collapsedSections,
-                                onToggleCollapse = { onToggleSection(SECTION_PINNED) },
-                                canMoveUp = adjacentSection(SECTION_PINNED, -1) != null,
-                                canMoveDown = adjacentSection(SECTION_PINNED, +1) != null,
-                                onMoveUp = { onMoveSection(SECTION_PINNED, adjacentSection(SECTION_PINNED, -1)) },
-                                onMoveDown = { onMoveSection(SECTION_PINNED, adjacentSection(SECTION_PINNED, +1)) }
-                            )
+                        if (showPinnedHeader) {
+                            item(
+                                key = "header_pinned",
+                                contentType = "SectionHeader",
+                                span = StaggeredGridItemSpan.FullLine
+                            ) {
+                                SectionHeaderText(
+                                    text = stringResource(R.string.section_pinned),
+                                    collapsed = SECTION_PINNED in collapsedSections,
+                                    onToggleCollapse = { onToggleSection(SECTION_PINNED) },
+                                    canMoveUp = adjacentSection(SECTION_PINNED, -1) != null,
+                                    canMoveDown = adjacentSection(SECTION_PINNED, +1) != null,
+                                    onMoveUp = { onMoveSection(SECTION_PINNED, adjacentSection(SECTION_PINNED, -1)) },
+                                    onMoveDown = { onMoveSection(SECTION_PINNED, adjacentSection(SECTION_PINNED, +1)) }
+                                )
+                            }
                         }
                         if (SECTION_PINNED !in collapsedSections) {
                             item(
@@ -176,7 +179,7 @@ fun NotesStaggeredGrid(
                                 FolderCardGrid(
                                     name = folder.name,
                                     count = folderNoteCounts[folder.name] ?: 0,
-                                    color = folder.color,
+                                    appearance = folder,
                                     isSelected = folder.name in selectedFolders,
                                     isSelectionMode = isSelectionMode, // 🆕 v2.7.0 (Folders)
                                     isLocalOnly = folder.name in localOnlyFolderNames, // 🆕 v2.8.0 (Local-Only Folders)
@@ -258,7 +261,13 @@ private fun PinnedNotesGrid(
     onNoteLongClick: (Note) -> Unit
 ) {
     BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-        val columnCount = if (adaptiveScaling) max(1, (maxWidth / 150.dp).toInt()) else manualColumns
+        val columnCount = if (notes.size == 1) {
+            1
+        } else if (adaptiveScaling) {
+            max(1, (maxWidth / 150.dp).toInt())
+        } else {
+            manualColumns
+        }
         val columnedNotes = remember(notes, columnCount) {
             (0 until columnCount).map { col -> notes.filterIndexed { i, _ -> i % columnCount == col } }
         }

@@ -2,7 +2,6 @@ package dev.dettmer.simplenotes.ui.editor
 
 import android.Manifest
 import android.content.ClipData
-import android.content.Context
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
@@ -18,7 +17,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.content.TransferableContent
 import androidx.compose.foundation.content.contentReceiver
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
@@ -47,7 +45,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.delete
-import androidx.compose.foundation.text.input.insert
 import androidx.compose.foundation.text.input.placeCursorAtEnd
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material.icons.Icons
@@ -121,7 +118,6 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
@@ -130,16 +126,14 @@ import androidx.compose.ui.zIndex
 import androidx.core.content.ContextCompat
 import dev.dettmer.simplenotes.BuildConfig
 import dev.dettmer.simplenotes.R
-import dev.dettmer.simplenotes.markdown.HtmlToMarkdown
 import dev.dettmer.simplenotes.markdown.ImageAlign
 import dev.dettmer.simplenotes.markdown.MarkdownEngine
 import dev.dettmer.simplenotes.markdown.MarkdownOutputTransformation
 import dev.dettmer.simplenotes.markdown.MarkdownPreview
-import dev.dettmer.simplenotes.markdown.buildImageAlt
 import dev.dettmer.simplenotes.markdown.computeImageRewrite
 import dev.dettmer.simplenotes.models.ChecklistSortOption
-import dev.dettmer.simplenotes.models.NoteType
 import dev.dettmer.simplenotes.models.NewNoteAction
+import dev.dettmer.simplenotes.models.NoteType
 import dev.dettmer.simplenotes.ui.editor.components.CheckedItemsSeparator
 import dev.dettmer.simplenotes.ui.editor.components.ChecklistItemRow
 import dev.dettmer.simplenotes.ui.editor.components.ChecklistSortDialog
@@ -156,12 +150,10 @@ import dev.dettmer.simplenotes.utils.Logger
 import dev.dettmer.simplenotes.utils.NoteShareHelper
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 // 🆕 v2.12.0: Obergrenze Multi-Bild-Picker (Beta-Feedback: mehrere Bilder auf einmal)
 private const val MAX_PICKER_IMAGES = 10
@@ -596,8 +588,11 @@ fun NoteEditorScreen(
     val audioPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
-        if (granted) showAudioRecorder = true
-        else scope.launch { snackbarHostState.showSnackbar("Autorise le microphone pour enregistrer une note audio") }
+        if (granted) {
+            showAudioRecorder = true
+        } else {
+            scope.launch { snackbarHostState.showSnackbar("Autorise le microphone pour enregistrer une note audio") }
+        }
     }
     val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { captured ->
         val uri = pendingCameraUri
@@ -1197,6 +1192,7 @@ fun NoteEditorScreen(
                                         onPasteImages = { uris ->
                                             scope.launch { attachAndInsertImages(viewModel, textFieldState, uris) }
                                         },
+                                        convertPastedHtml = viewModel::convertPastedHtml,
                                         onFocusChanged = { isContentFocused = it },
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -1463,39 +1459,6 @@ private fun rememberImagePickerLauncher(
 }
 
 /**
- * 🆕 v2.12.0: Hängt [uris] sequenziell als Assets an (Kompression + Store via
- * attachImage) und fügt je ein `![](.assets/…)` auf eigener Zeile ein.
- * Gemeinsamer Pfad für Multi-Picker und Clipboard-Bild-Paste.
- */
-private suspend fun attachAndInsertImages(
-    viewModel: NoteEditorViewModel,
-    textFieldState: TextFieldState,
-    uris: List<Uri>
-) {
-    uris.forEach { uri ->
-        viewModel.attachImage(uri)?.let { assetName ->
-            insertImageMarkdownOnOwnLine(textFieldState, assetName, viewModel.defaultImageSizePercent)
-        }
-    }
-}
-
-/**
- * Fügt `![|sizePercent](.assets/…)` mit führendem Umbruch ein, wenn der Cursor nicht am
- * Zeilenanfang steht — bei mehreren Bildern landet so jeder Link auf einer eigenen Zeile
- * (Renderer erwartet Bild-Links als eigene Zeile).
- */
-private fun insertImageMarkdownOnOwnLine(state: TextFieldState, assetName: String, sizePercent: Int) {
-    state.edit {
-        val start = selection.min
-        val atLineStart = start == 0 || asCharSequence()[start - 1] == '\n'
-        val alt = buildImageAlt("", sizePercent, ImageAlign.CENTER)
-        val link = (if (atLineStart) "" else "\n") + "![$alt](.assets/$assetName)"
-        insert(start, link)
-        selection = TextRange(start + link.length)
-    }
-}
-
-/**
  * 🆕 Bild-Attachments v2: Schreibt eine Größe/Ausrichtung-Auswahl aus dem Long-Press-Menü
  * zurück in die Markdown-Source. [computeImageRewrite] liefert `null` bei Asset-Mismatch/
  * Out-of-range-Ordinal (Text hat sich geändert) — dann ist es ein stiller No-op.
@@ -1529,6 +1492,7 @@ private fun TextNoteContent(
     focusRequester: FocusRequester,
     outputTransformation: MarkdownOutputTransformation,
     onPasteImages: (List<Uri>) -> Unit, // 🆕 v2.12.0
+    convertPastedHtml: suspend (String, String) -> String,
     modifier: Modifier = Modifier,
     onFocusChanged: (Boolean) -> Unit = {}
 ) {
@@ -1595,7 +1559,7 @@ private fun TextNoteContent(
                 onFocusChanged(focusState.isFocused)
             }
             .contentReceiver { transferable ->
-                handlePastedContent(transferable, context, textFieldState, scope, onPasteImages)
+                handlePastedContent(transferable, context, textFieldState, scope, onPasteImages, convertPastedHtml)
             }
             .pointerInput(textFieldState) {
                 awaitPointerEventScope {
@@ -2249,83 +2213,4 @@ private fun NoteEditorToolbarTitle(toolbarTitle: ToolbarTitle, autosaveIndicator
             )
         }
     }
-}
-
-/**
- * 🆕 v2.12.0: Paste-Handler für das Content-Feld. Bilder zuerst („Bild kopieren"
- * in Chrome legt Uri **und** ein <img>-HTML-Fragment in die ClipData — das Bild ist
- * das, was der Nutzer will), dann HTML→Markdown. Rückgabe `null` = konsumiert,
- * sonst geht [transferable] den normalen Paste-Weg.
- *
- * HTML-Konvertierung läuft zweistufig: Rohtext synchron (eigener Undo-Eintrag),
- * Markdown-Ersetzung async off-main (zweiter Undo-Eintrag → direktes Undo stellt
- * den Rohtext wieder her).
- */
-@OptIn(ExperimentalFoundationApi::class)
-private fun handlePastedContent(
-    transferable: TransferableContent,
-    context: Context,
-    textFieldState: TextFieldState,
-    scope: CoroutineScope,
-    onPasteImages: (List<Uri>) -> Unit
-): TransferableContent? {
-    val clipData = transferable.clipEntry.clipData
-    val imageUris = (0 until clipData.itemCount)
-        .mapNotNull { clipData.getItemAt(it).uri }
-        .filter { context.contentResolver.getType(it)?.startsWith("image/") == true }
-    if (imageUris.isNotEmpty()) {
-        onPasteImages(imageUris)
-        return null
-    }
-
-    val html = transferable.clipEntry.firstHtmlText()
-    if (html == null || !HtmlToMarkdown.hasRichContent(html)) {
-        return transferable // nicht zuständig → normaler Paste
-    }
-    // ponytail: gegen die style-gestrippte Länge messen — Chrome inlined computed
-    // styles, die den Clip weit über den Cap blähen; convert() bekommt trotzdem das
-    // Original-HTML (off-main, Größe egal dort), damit style-Attribut-Fett/Kursiv bleibt.
-    val measured = HtmlToMarkdown.stripStyleAttributes(html).length
-    if (measured > HtmlToMarkdown.MAX_HTML_LENGTH) {
-        Logger.d("HtmlPaste", "over cap: raw=${html.length} stripped=$measured → plaintext fallback")
-        return transferable // nicht zuständig → normaler Paste
-    }
-
-    val plain = clipData.getItemAt(0).coerceToText(context).toString()
-    val sel = textFieldState.selection
-    val start = sel.min
-    // Stufe 1 (synchron): Rohtext einfügen
-    textFieldState.edit {
-        if (!sel.collapsed) delete(sel.min, sel.max)
-        insert(start, plain)
-        selection = TextRange(start + plain.length)
-    }
-    // Stufe 2 (async, off-main): zu Markdown ersetzen
-    scope.launch {
-        val markdown = withContext(Dispatchers.Default) { HtmlToMarkdown.convert(html, plain) }
-        if (markdown == plain) Logger.d("HtmlPaste", "convert() returned fallback: raw=${html.length}")
-        val end = start + plain.length
-        // Guard: nur ersetzen, wenn der Rohtext dort noch unverändert steht
-        // (Nutzer könnte während der Konvertierung getippt haben)
-        if (markdown != plain &&
-            textFieldState.text.length >= end &&
-            textFieldState.text.subSequence(start, end).toString() == plain
-        ) {
-            textFieldState.edit {
-                replace(start, end, markdown)
-                selection = TextRange(start + markdown.length)
-            }
-        }
-    }
-    return null // konsumiert
-}
-
-/** First non-blank `text/html` payload across all clip items, or null. */
-private fun ClipEntry.firstHtmlText(): String? {
-    val data = clipData
-    for (i in 0 until data.itemCount) {
-        val html = data.getItemAt(i).htmlText
-        if (!html.isNullOrBlank()) return html
-    }
-    return null
 }

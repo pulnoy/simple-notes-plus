@@ -1,0 +1,1 @@
+Folder tree in the drawer, with arrows to expand or collapse each branch. Folders start collapsed.

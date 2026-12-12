@@ -112,6 +112,7 @@ class NoteUploaderPreconditionTest {
         val webdav = webdav {
             every { put(any(), any(), any(), capture(ifMatch)) } returns "\"server-v2\""
         }
+        webdav.serverHasNote(cachedETag)
 
         uploader().uploadAll(webdav, serverUrl)
 
@@ -123,6 +124,7 @@ class NoteUploaderPreconditionTest {
         val webdav = webdav {
             every { put(any(), any(), any(), any()) } throws WebDavException("PUT failed: 412", 412)
         }
+        webdav.serverHasNote(cachedETag)
 
         val result = uploader().uploadAll(webdav, serverUrl)
 
@@ -148,6 +150,7 @@ class NoteUploaderPreconditionTest {
             } throws WebDavException("PUT failed: 501", 501)
             every { put(any(), any(), any(), isNull()) } returns "\"server-v2\""
         }
+        webdav.serverHasNote(cachedETag)
 
         val result = uploader(connectionManager).uploadAll(webdav, serverUrl)
 
@@ -212,6 +215,24 @@ class NoteUploaderPreconditionTest {
 
         assertEquals(1, result.uploadedCount)
         assertEquals(0, result.conflictCount)
+        verify(exactly = 1) { webdav.put(any(), any(), any(), isNull()) }
+    }
+
+    @Test fun `moving into a new folder does not send the old resource ETag`() = runTest {
+        givenPendingNote()
+        storage.moveNote(noteId, "Wikipedia")
+        val webdav = webdav {
+            every { put(any(), any(), any(), isNull(inverse = true)) } throws WebDavException("PUT failed: 412", 412)
+            every { put(any(), any(), any(), isNull()) } returns "\"new-folder-v1\""
+        }
+
+        val result = uploader().uploadAll(webdav, serverUrl)
+
+        assertEquals(1, result.uploadedCount)
+        assertEquals(0, result.conflictCount)
+        assertEquals("Wikipedia", storage.loadNote(noteId)!!.folderName)
+        assertEquals(SyncStatus.SYNCED, storage.loadNote(noteId)!!.syncStatus)
+        verify(exactly = 1) { webdav.put(match { it.contains("/Wikipedia/") }, any(), any(), isNull()) }
     }
 
     @Test fun `without a cached E-Tag no listing is fetched at all`() = runTest {

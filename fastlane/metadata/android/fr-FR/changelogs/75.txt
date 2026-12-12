@@ -1,0 +1,1 @@
+Arborescence des dossiers dans le tiroir, avec flèches pour ouvrir et fermer chaque branche. Dossiers fermés par défaut.

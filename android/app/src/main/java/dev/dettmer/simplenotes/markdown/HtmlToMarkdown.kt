@@ -1,5 +1,7 @@
 package dev.dettmer.simplenotes.markdown
 
+import java.net.URI
+
 /**
  * Converts an HTML clipboard fragment to the Markdown subset that
  * [MarkdownRenderer]/[MarkdownEngine] actually render: links, bold, italic,
@@ -45,6 +47,10 @@ object HtmlToMarkdown {
     private val SCRIPT_STYLE_REGEX =
         Regex("""<(script|style)\b[^>]*>.*?</\1>""", IGNORE_DOTALL)
     private val COMMENT_REGEX = Regex("""<!--.*?-->""", RegexOption.DOT_MATCHES_ALL)
+    private val IMAGE_REGEX = Regex("""<img\b[^>]*>""", RegexOption.IGNORE_CASE)
+    private val ATTRIBUTE_REGEX = Regex("""([\w-]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))""")
+    private val BASE_REGEX = Regex("""<base\b[^>]*>""", RegexOption.IGNORE_CASE)
+    private val SOURCE_URL_REGEX = Regex("""SourceURL:\s*(https?://[^\r\n<]+)""", RegexOption.IGNORE_CASE)
     private val WHITESPACE_REGEX = Regex("""\s+""")
 
     private val PRE_REGEX = Regex("""<pre\b[^>]*>(.*?)</pre>""", IGNORE_DOTALL)
@@ -81,13 +87,14 @@ object HtmlToMarkdown {
     private val HR_REGEX = Regex("""<hr\b[^>]*/?>""", RegexOption.IGNORE_CASE)
     private val BLOCK_BREAK_REGEX =
         Regex("""<br\s*/?>|</p>|</div>|</tr>|</h[1-6]>""", RegexOption.IGNORE_CASE)
+    private val PARAGRAPH_BREAK_REGEX = Regex("""</p>|</div>""", RegexOption.IGNORE_CASE)
 
     private val ANY_TAG_REGEX = Regex("""<[^>]+>""")
     private val NUMERIC_ENTITY_REGEX = Regex("""&#(x?)([0-9a-fA-F]+);""")
     private val TRIM_AROUND_NEWLINE_REGEX = Regex("""[ \t]*\n[ \t]*""")
     private val MULTI_NEWLINE_REGEX = Regex("""\n{3,}""")
     private val RICH_TAG_REGEX = Regex(
-        """<(a|b|strong|i|em|s|strike|del|code|h[1-6]|li|br|p|hr|pre|blockquote)\b""",
+        """<(img|a|b|strong|i|em|s|strike|del|code|h[1-6]|li|br|p|hr|pre|blockquote)\b""",
         RegexOption.IGNORE_CASE
     )
     private val RICH_STYLE_REGEX = Regex(
@@ -104,10 +111,15 @@ object HtmlToMarkdown {
             RICH_STYLE_REGEX.containsMatchIn(html) ||
             CHECKBOX_TAG_REGEX.containsMatchIn(html)
 
+    /** Distinguishes an article clipboard from a single copied image with HTML metadata. */
+    fun containsVisibleText(html: String): Boolean = decodeEntities(
+        stripTags(COMMENT_REGEX.replace(SCRIPT_STYLE_REGEX.replace(html, " "), " "))
+    ).isNotBlank()
+
     /** Convert [html]; on failure or empty/unchanged output return [fallback]. */
     // Logger unavailable (pure JVM object; used in unit tests) — swallow is intentional by contract
     @Suppress("TooGenericExceptionCaught", "SwallowedException")
-    fun convert(html: String, fallback: String): String = try {
+    fun convert(html: String, fallback: String, imageAssets: Map<String, String> = emptyMap()): String = try {
         var s = SCRIPT_STYLE_REGEX.replace(html, " ")
         s = COMMENT_REGEX.replace(s, " ")
 
@@ -123,6 +135,9 @@ object HtmlToMarkdown {
             "$CODE_PLACEHOLDER_MARK${codeBlocks.size - 1}$CODE_PLACEHOLDER_MARK"
         }
 
+        val (imageProtectedHtml, images) = protectImages(s, clipboardBase(html), imageAssets)
+        s = imageProtectedHtml
+
         s = WHITESPACE_REGEX.replace(s, " ") // normalize: only block tags create newlines
 
         // Inline (looped so nested tags like <b><i>…</i></b> resolve to ***…***,
@@ -130,15 +145,7 @@ object HtmlToMarkdown {
         var pass = 0
         while (pass < INLINE_NEST_PASSES) {
             val before = s
-            s = ANCHOR_REGEX.replace(s) { m ->
-                val url = decodeEntities(m.groupValues[1]).trim()
-                val text = decodeEntities(stripTags(m.groupValues[2])).trim()
-                when {
-                    url.isEmpty() -> text
-                    text.isEmpty() -> url
-                    else -> "[$text]($url)"
-                }
-            }
+            s = ANCHOR_REGEX.replace(s, ::anchorToMarkdown)
             s = BOLD_REGEX.replace(s) { m ->
                 // Google Docs wraps whole pastes in <b style="font-weight:normal"
                 // id="docs-internal-guid-…"> as an internal marker, not real bold.
@@ -173,12 +180,15 @@ object HtmlToMarkdown {
         }
         s = listItemsToMarkdown(s)
         s = HR_REGEX.replace(s, "\n\n---\n\n")
+        s = PARAGRAPH_BREAK_REGEX.replace(s, "\n\n")
         s = BLOCK_BREAK_REGEX.replace(s, "\n")
 
         s = decodeEntities(stripTags(s))
         s = TRIM_AROUND_NEWLINE_REGEX.replace(s, "\n")
         s = MULTI_NEWLINE_REGEX.replace(s, "\n\n").trim()
         s = restoreCodeBlocks(s, codeBlocks)
+        images.forEachIndexed { index, image -> s = s.replace("\u0002$index\u0002", image) }
+        s = MULTI_NEWLINE_REGEX.replace(s, "\n\n").trim()
         if (codeBlocks.isNotEmpty()) {
             // fence insertion can reintroduce a run of 3+ blank lines at the seam
             s = MULTI_NEWLINE_REGEX.replace(s, "\n\n").trim()
@@ -235,6 +245,65 @@ object HtmlToMarkdown {
     }
 
     private fun stripTags(s: String): String = ANY_TAG_REGEX.replace(s, "")
+
+    private fun anchorToMarkdown(match: MatchResult): String {
+        val url = decodeEntities(match.groupValues[1]).trim()
+        val text = decodeEntities(stripTags(match.groupValues[2])).trim()
+        return when {
+            '\u0002' in text -> text // Keep image anchors out of Markdown link wrappers.
+            url.isEmpty() -> text
+            text.isEmpty() -> url
+            else -> "[$text]($url)"
+        }
+    }
+
+    private fun protectImages(html: String, base: String?, assets: Map<String, String>): Pair<String, List<String>> {
+        val images = mutableListOf<String>()
+        val protected = IMAGE_REGEX.replace(html) { match ->
+            val attrs = attributes(match.value)
+            val source = imageSource(attrs, base)
+            val alt = attrs["alt"].orEmpty().replace(Regex("""[\[\]\r\n]"""), " ").trim()
+            val asset = assets[source]
+            images += when {
+                asset != null -> "\n\n![$alt](.assets/$asset)\n\n"
+                source != null && !source.startsWith("data:") -> {
+                    val url = source.replace("(", "%28").replace(")", "%29").replace(" ", "%20")
+                    "[${alt.ifBlank { "Image" }}]($url)"
+                }
+                else -> alt
+            }
+            "\u0002${images.lastIndex}\u0002"
+        }
+        return protected to images
+    }
+
+    /** Unique downloadable sources, in article order (including protocol-relative Wikipedia URLs). */
+    fun imageSources(html: String): List<String> {
+        val base = clipboardBase(html)
+        return IMAGE_REGEX.findAll(COMMENT_REGEX.replace(SCRIPT_STYLE_REGEX.replace(html, " "), " "))
+            .mapNotNull { imageSource(attributes(it.value), base) }.distinct().toList()
+    }
+
+    private fun attributes(tag: String): Map<String, String> = ATTRIBUTE_REGEX.findAll(tag).associate {
+        val value = it.groupValues.drop(2).firstOrNull { part -> part.isNotEmpty() }.orEmpty()
+        it.groupValues[1].lowercase() to decodeEntities(value)
+    }
+
+    private fun clipboardBase(html: String): String? = BASE_REGEX.find(html)?.let { attributes(it.value)["href"] }
+        ?: SOURCE_URL_REGEX.find(html)?.groupValues?.get(1)?.trim()
+
+    private fun imageSource(attrs: Map<String, String>, base: String?): String? {
+        val source = (attrs["data-src"]?.takeIf { it.isNotBlank() }
+            ?: attrs["src"]?.takeIf { it.isNotBlank() })?.trim() ?: return null
+        val resolved = when {
+            source.startsWith("//") -> "https:$source"
+            base != null -> runCatching { URI(base).resolve(source).toString() }.getOrDefault(source)
+            else -> source
+        }
+        return resolved.takeIf {
+            it.startsWith("https://", true) || it.startsWith("http://", true) || it.startsWith("data:image/", true)
+        }
+    }
 
     private fun decodeEntities(s: String): String {
         if ('&' !in s) return s

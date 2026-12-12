@@ -22,8 +22,8 @@ android {
         applicationId = "fr.mswgillian.simplenoteskeep"
         minSdk = 24
         targetSdk = 36
-        versionCode = 65  // Google Drive sync and refreshed yellow icon
-        versionName = "0.1.4"
+        versionCode = 76  // Restore the latest features and show uncategorized notes on home.
+        versionName = "0.1.15"
 
         // APK-Size: nur tatsächlich gepflegte Locales ausliefern. AndroidX/Material/
         // Compose schleppen sonst ~70+ Sprachvarianten in resources.arsc mit. Geräte
@@ -261,6 +261,7 @@ dependencies {
     // 🆕 Bild-Attachments: EXIF-Orientation lesen, Coil für Markdown-Preview-Rendering
     implementation(libs.androidx.exifinterface)
     implementation(libs.coil.compose)
+    implementation("com.caverock:androidsvg:1.4")
 
     // Testing (bleiben so)
     testImplementation(libs.junit)
@@ -357,7 +358,8 @@ val changelogVersionsInApp = 15
 val copyFullChangelogToAssets by tasks.registering {
     description = "Copies the last $changelogVersionsInApp CHANGELOG versions to app assets for in-app display"
     doLast {
-        listOf("CHANGELOG.md" to "changelog.md", "CHANGELOG.de.md" to "changelog.de.md")
+        listOf("CHANGELOG.md" to "changelog.md", "CHANGELOG.de.md" to "changelog.de.md",
+            "CHANGELOG.fr.md" to "changelog.fr.md")
             .forEach { (src, dst) ->
                 val parts = file("$rootDir/../$src").readText().split(Regex("(?m)^## "))
                 val trimmed = parts.drop(1).take(changelogVersionsInApp)

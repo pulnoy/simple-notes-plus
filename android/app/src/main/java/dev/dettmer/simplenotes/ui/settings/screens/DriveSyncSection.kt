@@ -2,8 +2,8 @@ package dev.dettmer.simplenotes.ui.settings.screens
 
 import android.app.Activity
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.material3.MaterialTheme
@@ -19,8 +19,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.dettmer.simplenotes.R
-import dev.dettmer.simplenotes.sync.drive.DriveAuthorization
 import dev.dettmer.simplenotes.sync.drive.DriveAuthResult
+import dev.dettmer.simplenotes.sync.drive.DriveAuthorization
 import dev.dettmer.simplenotes.ui.settings.SettingsViewModel
 import dev.dettmer.simplenotes.ui.settings.components.SettingsButton
 import dev.dettmer.simplenotes.ui.settings.components.SettingsHint
@@ -41,7 +41,11 @@ internal fun DriveSyncSection(viewModel: SettingsViewModel) {
     val completeDriveConnection: (DriveAuthResult) -> Unit = { authorization ->
         driveScope.launch {
             driveError = connectDriveAccount(
-                viewModel, authorization, driveAuthorizationIncomplete, driveAccountMissing, driveConnectionError
+                viewModel,
+                authorization,
+                driveAuthorizationIncomplete,
+                driveAccountMissing,
+                driveConnectionError
             )
             driveConnecting = false
         }
@@ -63,13 +67,7 @@ internal fun DriveSyncSection(viewModel: SettingsViewModel) {
 
     if (DriveAuthorization.AVAILABLE) {
         SettingsSectionCard(title = stringResource(R.string.drive_sync_title)) {
-            SettingsHint(
-                text = if (driveSyncEnabled) {
-                    stringResource(R.string.drive_sync_connected, driveAccountEmail.orEmpty())
-                } else {
-                    stringResource(R.string.drive_sync_description)
-                }
-            )
+            DriveConnectionHint(driveSyncEnabled, driveAccountEmail)
             if (driveSyncEnabled) {
                 SettingsOutlinedButton(
                     text = stringResource(R.string.drive_sync_disconnect),
@@ -106,7 +104,17 @@ internal fun DriveSyncSection(viewModel: SettingsViewModel) {
         }
         Spacer(modifier = Modifier.height(16.dp))
     }
+}
 
+@Composable
+private fun DriveConnectionHint(enabled: Boolean, email: String?) {
+    SettingsHint(
+        text = if (enabled) {
+            stringResource(R.string.drive_sync_connected, email.orEmpty())
+        } else {
+            stringResource(R.string.drive_sync_description)
+        }
+    )
 }
 
 private suspend fun connectDriveAccount(

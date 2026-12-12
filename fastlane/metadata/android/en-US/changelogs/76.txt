@@ -1,0 +1,1 @@
+Uncategorized notes now appear on the home screen below favorites. Article paste and folder tree improvements are retained.
